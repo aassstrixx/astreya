@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""«Кабинет Стеллы» — фон страницы «Старт со Стеллой» (assets/utility/stella-bg.webp): консультационный кабинет-шоурум профессиональной косметики, реалистичный рендер.
-Композиция и камера те же, что у комнаты «Редакция» (assets/house/room-editorial.webp, tools/jar-render/house_rooms.py): два стеллажа, арка-ниша по центру, низкий круглый
-стол, диагональное солнце через переплёт. Модель в метрах, свои материалы (не мультяшные): стеллажи — светлый дуб со стеклянными полками, латунной окантовкой и подсветкой
-под каждой полкой; на полках упаковки косметики без надписей (tools/showroom-assets/packs.py: флаконы с помпой, баночки, тубы, пипетки, коробки — шаблон строится один раз и
-размножается связанными копиями); в арке — зеркало в латунной раме с подсветкой; над аркой — лайтбокс и стеклянная полка с флаконами; стол из слоистого травертина с
-консультационным набором (планшет, лоток с ампулами, лоток с пипетками, образцы, раскрытый каталог с цветовыми образцами, стакан воды); два консультационных кресла (лён, латунь),
-табурет эстетиста, витринная тумба, растения, штора у окна; пол — полированный травертин с отражениями. Текстуры — пак CC0 tools/showroom-assets/textures.
+"""«Кабинет Стеллы» — фон страницы «Старт со Стеллой» (assets/utility/stella-bg.webp): консультационный кабинет-шоурум профессиональной косметологии в языке всего сайта (как assets/house/room-editorial.webp), реалистичный рендер.
+Симметричная фронтальная композиция: стена из крупноформатного травертина (плиты 1,2 × 0,6 м, тонкие швы), арка-ниша из сплошного камня с латунной линией по своду, LED-линией и зеркалом в латунной раме, по бокам арки две одинаковые стеклянные витрины
+(светлый дуб, сатиновые стёкла-полки с латунной окантовкой, подсветка под каждой полкой; на каждой полке группа упаковок tools/showroom-assets/packs.py без надписей и один предмет — жемчужный шар, ваза с веточкой, полотенца с тёмно-синей лентой; глубокий синий
+микроцемент только на задниках части ячеек), низкий круглый стол из слоистого травертина с консультационным набором, два строгих кресла (латунные трубы, дубовые накладки, ткань слоновой кости с тёмно-синим кантом, стёганая спинка), один фикус у окна, штора;
+мягкое дневное солнце через переплёт окна за кадром (пятна света) и тени пальмовых листьев на камне; пол — полированный травертин с мягким отражением. Текстуры — пак CC0 tools/showroom-assets/textures. Материалы и свет — как у остальных сцен (auditorium/, realism.py).
 
-  python3 stella_library.py render OUT.png [--res 2880x1620] [--samples 96] [--threads 2] [--strips 6] [--crop x0,x1,y0,y1]   # Blender (bpy), Cycles CPU + OIDN
-  python3 stella_library.py finish RAW.png [--a 0.8] [--b 9.5] [--lc 1.25] [--out assets/utility/stella-bg.webp]            # чёрная точка, контраст L, regrade_site.py, WebP <= 450 КБ
-Переменные: STELLA_EXPO (экспозиция), STELLA_HAZE (плотность дымки), STELLA_FSTOP (диафрагма, 0 — без DOF), STELLA_LED (подсветка полок), STELLA_LBOX (лайтбокс), STELLA_SUN."""
+  python3 stella_library.py render OUT.png [--res 2880x1620] [--samples 80] [--threads 4] [--strips 6] [--crop x0,x1,y0,y1]   # Blender (bpy 5), Cycles CPU + OIDN; y в --crop — от низа кадра
+  python3 stella_library.py finish RAW.png [--a 3.3] [--b 15.8] [--lc 1.0] [--out assets/utility/stella-bg.webp]              # тон по квантилям кадров сайта, regrade_site.py, WebP <= 450 КБ
+Переменные: STELLA_EXPO (экспозиция), STELLA_SUN, STELLA_WINL, STELLA_WINR, STELLA_FRONT, STELLA_FLOORFILL, STELLA_LED, STELLA_NICHE, STELLA_HAZE, STELLA_FSTOP (0 — без DOF), STELLA_LENS, STELLA_CAMZ, STELLA_WIN, STELLA_SCREEN."""
 import bpy, bmesh, math, os, random, subprocess, sys
 from mathutils import Matrix, Vector
 
@@ -169,9 +167,9 @@ def disc(name, mat, cx, cy, r, z0, z1, b=.004, seg=96): return lathe(name, disc_
 # ═════════════════════════════════════════════════════════════ материалы
 def make_materials():
     M = {}
-    M['wall'] = AA.weather(pbr('st_wall', 'plaster-light-smooth', tile=1.5, tint='#f6ebd6', rough=.82, bump=.3, val=1.12), color_var=.06, cscale=.4, bump=.05, bscale=420)
+    M['wall'] = AA.weather(pbr('st_wall', 'plaster-light-smooth', tile=1.5, tint='#e6d4b4', rough=.82, bump=.3, val=1.0), color_var=.09, cscale=.4, bump=.05, bscale=420)
     M['inner'] = AA.weather(pbr('st_inner', 'plaster-light-smooth', tile=1.5, tint='#fbf4e4', rough=.8, bump=.2), color_var=.03, cscale=.7)
-    M['floor'] = seams(AA.weather(pbr('st_floor', 'travertine-ivory', tile=3.0, tint='#fff6e6', rough=.14, coat=.5, bump=.14, sat=.55, val=1.12, flat=.5), color_var=.04, cscale=.4, rvar=.08, rscale=.35, rstretch=.6))
+    M['floor'] = seams(AA.weather(pbr('st_floor', 'travertine-ivory', tile=3.0, tint='#fff6e6', rough=.14, coat=.5, bump=.14, sat=.55, val=1.35, flat=.65, flat_col='#f2e6cf'), color_var=.04, cscale=.4, rvar=.08, rscale=.35, rstretch=.6))
     M['trav'] = AA.weather(pbr('st_trav', 'travertine-ivory', tile=.9, tint='#fff6e8', rough=.30, coat=.2, bump=.3, sat=.5, val=1.1), color_var=.04, cscale=.8)
     M['trav_c'] = AA.weather(pbr('st_trav_c', 'travertine-ivory', tile=.9, tint='#fff6e8', rough=.30, coat=.2, bump=0, sat=.5, val=1.1, nmap=False), color_var=.04, cscale=.8, bump=.04, bscale=500)
     M['trav_c2'] = AA.weather(pbr('st_trav_c2', 'travertine-ivory', tile=.6, tint='#f6e8d2', rough=.34, coat=.15, bump=0, sat=.55, val=1.05, nmap=False), color_var=.05, cscale=1.2, bump=.04, bscale=500)
@@ -301,49 +299,10 @@ def open_book(M, x, y, z):
     AA.box('spine', DM['navy'], x - .004, x + .004, y - dd / 2 - .003, y + dd / 2 + .003, z, z + .0045, .001)
 
 
-def window_curtain(M):
-    x0, x1, z0, z1 = 2.04, 2.42, .30, 2.30; AA.box('win', AA.led('st_win', (1.0, .96, .88), E('STELLA_WIN', 7.0)), x0, x1, D - .012, D - .004, z0, z1, 0)
-    for xa, xb, za, zb in ((x0 - .03, x0, z0 - .03, z1 + .03), (x1, x1 + .03, z0 - .03, z1 + .03), (x0, x1, z0 - .03, z0), (x0, x1, z1, z1 + .03), (x0, x1, 1.28, 1.31)): AA.box('wf', M['inner'], xa, xb, D - .03, D - .002, za, zb, .002)
-    m = bpy.data.materials.new('curtain'); nb = NB(m); b = nb.bsdf(); AA._set(b, (.95, .91, .83, 1), 'Base Color'); AA._set(b, .92, 'Roughness'); tr = nb.n('ShaderNodeBsdfTranslucent'); tr.inputs['Color'].default_value = (.95, .88, .75, 1)
-    mx = nb.n('ShaderNodeMixShader'); mx.inputs['Fac'].default_value = .6; out = next(n for n in nb.N if n.type == 'OUTPUT_MATERIAL'); nb.L.new(b.outputs['BSDF'], mx.inputs[1]); nb.L.new(tr.outputs['BSDF'], mx.inputs[2]); nb.L.new(mx.outputs['Shader'], out.inputs['Surface'])
-    bm = bmesh.new(); nx = 60; rows = [bm.verts.new((2.0 + .50 * i / nx, D - .06 - .024 * math.sin(2 * math.pi * (.50 * i / nx) / .085 + .4) * (1 - .3 * z), z)) for z in (0.0, 2.45) for i in range(nx + 1)] if False else None
-    cols = [[bm.verts.new((2.0 + .50 * i / nx, D - .06 - .024 * math.sin(2 * math.pi * (.50 * i / nx) / .085 + .4), zz)) for zz in (.0, 1.2, 2.45)] for i in range(nx + 1)]
-    for i in range(nx):
-        for j in range(2): f = bm.faces.new([cols[i][j], cols[i + 1][j], cols[i + 1][j + 1], cols[i][j + 1]]); f.smooth = True
-    me = bpy.data.meshes.new('curtain'); bm.to_mesh(me); bm.free(); me.materials.append(m); link(bpy.data.objects.new('curtain', me))
-
-
 # ═════════════════════════════════════════════════════════════ свет, камера, сборка
-def lights():
-    d = Vector((.58, .70, -.42)).normalized(); center = Vector((0, 1.2, .5))
-    sn = bpy.data.lights.new('sun', 'SUN'); sn.energy = E('STELLA_SUN', 32.0); sn.angle = math.radians(E('STELLA_SUNANG', 1.7)); sn.color = (1.0, .92, .78)
-    so = bpy.data.objects.new('sun', sn); link(so); so.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
-    ar = bpy.data.lights.new('fill', 'AREA'); ar.energy = 80; ar.size = 3.0; ar.size_y = 2.0; ar.color = (1.0, .95, .88); ao = bpy.data.objects.new('fill', ar); link(ao); ao.location = (-1.0, -3.0, 1.6)
-    ao.rotation_euler = (math.radians(78), 0, math.radians(8)); ao.visible_camera = False
-    w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (.96, .94, .90, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = .12; bpy.context.scene.world = w
-    cm = AA.led('ceil', (1.0, .93, .80), E('STELLA_CEIL', 2.0)); ce = AA.box('ceil', cm, -7, 7, -6, 8, 3.4, 3.41, 0); ce.visible_camera = False; ce.visible_shadow = False
-    t = center - d * 7.0; ex = d.cross(Vector((0, 0, 1))).normalized(); ey = ex.cross(d).normalized(); gm = DM_GOBO
-    def bar(u0, v0, u1, v1):
-        b = AA.box('gobo', gm, -.5, .5, -.5, .5, -.5, .5, 0); b.scale = (abs(u1 - u0), .05, abs(v1 - v0)); b.location = t + ex * ((u0 + u1) / 2) + ey * ((v0 + v1) / 2)
-        b.rotation_euler = Matrix((ex, d, ey)).transposed().to_euler(); b.visible_camera = False; b.visible_glossy = False; b.visible_transmission = False
-    U, V = 2.2, 1.2
-    for u in (-U, -U / 3, U / 3, U): bar(u - .06, -V, u + .06, V)
-    for v in (-V, 0, V): bar(-U, v - .06, U, v + .06)
-    bar(-U - 4, V, U + 4, V + 4); bar(-U - 4, -V - 4, U + 4, -V); bar(-U - 4, -V, -U, V); bar(U, -V, U + 4, V)
-    hz = E('STELLA_HAZE', .012)
-    if hz > 0:
-        m = bpy.data.materials.new('haze'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); vs = nt.nodes.new('ShaderNodeVolumeScatter'); vs.inputs['Density'].default_value = hz; vs.inputs['Anisotropy'].default_value = .55; vs.inputs['Color'].default_value = (1.0, .96, .88, 1)
-        o = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(vs.outputs[0], o.inputs['Volume']); hb = AA.box('haze', m, -2.44, 2.44, -1.98, D - .002, .002, 2.6, 0); hb.visible_shadow = False
-
-
-def camera():
-    cd = bpy.data.cameras.new('Cam'); cd.sensor_width = 36; cd.lens = 30; cd.dof.use_dof = E('STELLA_FSTOP', 5.6) > 0; cd.dof.focus_distance = E('STELLA_FOCUS', 4.25); cd.dof.aperture_fstop = max(.5, E('STELLA_FSTOP', 5.6))
-    c = bpy.data.objects.new('Camera', cd); link(c); bpy.context.scene.camera = c; c.location = Vector((0, -1.9, .86)); c.rotation_euler = (Vector((0, D, .52)) - c.location).to_track_quat('-Z', 'Y').to_euler()
-
-
 def setup(w, h, spp, threads=2):
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; S.settings(sc, w, h, spp)
-    sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Punchy'; sc.view_settings.exposure = E('STELLA_EXPO', -.70)
+    sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Punchy'; sc.view_settings.exposure = E('STELLA_EXPO', -.65)
     sc.render.image_settings.color_mode = 'RGB'; sc.render.image_settings.color_depth = '8'; sc.render.dither_intensity = 1.0; sc.render.threads_mode = 'FIXED'; sc.render.threads = threads
     cy = sc.cycles; cy.max_bounces = 7; cy.diffuse_bounces = 4; cy.glossy_bounces = 4; cy.transmission_bounces = 6; cy.volume_bounces = 1; cy.sample_clamp_indirect = 4.0; cy.sample_clamp_direct = 0
     cy.use_adaptive_sampling = True; cy.adaptive_threshold = E('STELLA_ADAPT', .02); cy.adaptive_min_samples = 16; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
@@ -367,19 +326,26 @@ def render_strips(sc, out, n, ov=64):
     im.save(out); sc.render.use_border = False; print('собрано', out, flush=True)
 
 
-def finish(raw, a=.8, b=9.5, lc=1.25, out=None, limit=450 * 1024):
+SITE_Q = (.5, 5, 25, 50, 75, 95, 99.5); SITE_L = (10.0, 26.0, 40.0, 55.0, 68.0, 83.0, 86.5)       # квантили яркости L кадров сайта: белая точка ≈ 86 (чисто-белого нет), мягкая чёрная точка ≈ 10
+
+
+def finish(raw, a=3.3, b=15.8, lc=1.0, out=None, limit=450 * 1024):
+    """тон — по квантилям кадров сайта (SITE_Q → SITE_L: белая точка L ≈ 86,5, чёрная ≈ 10), цвет — regrade_site.py (a ≈ 3,3, b ≈ 15,8 — hue ≈ 78°, как у room-*), затем лёгкая резкость и WebP <= 450 КБ"""
     import numpy as np, cv2
     from PIL import Image, ImageFilter
-    out = out or os.path.join(ROOT, 'assets', 'utility', 'stella-bg.webp'); tmp = '/tmp/stella_fin.png'
-    rgb = np.asarray(Image.open(raw).convert('RGB')); lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32); L = lab[..., 0]; m = L.mean(); p = float(np.percentile(L, .15)); t = 6.0
-    if p > t: L = (L - p) * (255 - t) / (255 - p) + t                                                                # чёрная точка
-    lab[..., 0] = np.clip(m + (L - m) * lc, 0, 255); Image.fromarray(cv2.cvtColor(lab.round().astype(np.uint8), cv2.COLOR_LAB2RGB)).save(tmp)
+    out = out or os.path.join(ROOT, 'assets', 'utility', 'stella-bg.webp'); tmp = os.path.join(os.path.dirname(os.path.abspath(raw)), 'stella_fin.png')
+    rgb = np.asarray(Image.open(raw).convert('RGB')); lab = cv2.cvtColor(rgb.astype(np.float32) / 255, cv2.COLOR_RGB2LAB); L = lab[..., 0]
+    q = np.percentile(L, SITE_Q); xs = [0.0] + [float(v) for v in q] + [100.0]; ys = [1.5] + list(SITE_L) + [89.0]
+    for k in range(1, len(xs)):
+        if xs[k] <= xs[k - 1]: xs[k] = xs[k - 1] + 1e-3
+    L2 = np.interp(L, xs, ys); m = L2.mean(); lab[..., 0] = np.clip(m + (L2 - m) * lc, 0, 100)
+    Image.fromarray((np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB), 0, 1) * 255 + .5).astype(np.uint8)).save(tmp)
     rg = os.path.join(SA, 'regrade_site.py'); subprocess.run([sys.executable, rg, tmp, '--stats'], check=True); subprocess.run([sys.executable, rg, tmp, '--a', str(a), '--b', str(b)], check=True)
     im = Image.open(tmp).convert('RGB').filter(ImageFilter.UnsharpMask(radius=1.0, percent=30, threshold=2))
-    for q in (88, 84, 80, 76, 72, 68, 64, 60, 56, 52):
-        im.save(out, 'WEBP', quality=q, method=6)
+    for q_ in (88, 84, 80, 76, 72, 68, 64, 60, 56, 52):
+        im.save(out, 'WEBP', quality=q_, method=6)
         if os.path.getsize(out) <= limit: break
-    print('%s  %dx%d  q%d  %d КБ' % (out, im.width, im.height, q, os.path.getsize(out) // 1024)); im.save('/tmp/stella_final.png')
+    print('%s  %dx%d  q%d  %d КБ' % (out, im.width, im.height, q_, os.path.getsize(out) // 1024)); im.save(os.path.join(os.path.dirname(os.path.abspath(raw)), 'stella_final.png'))
 
 
 def arg(name, d=None):
@@ -389,7 +355,7 @@ def arg(name, d=None):
 def main():
     mode = sys.argv[1]
     if mode == 'finish':
-        finish(os.path.abspath(sys.argv[2]), float(arg('--a', .8)), float(arg('--b', 9.5)), float(arg('--lc', 1.25)), arg('--out')); return
+        finish(os.path.abspath(sys.argv[2]), float(arg('--a', 3.3)), float(arg('--b', 15.8)), float(arg('--lc', 1.0)), arg('--out')); return
     out = os.path.abspath(sys.argv[2]); w, h = (int(v) for v in arg('--res', '2880x1620').lower().split('x')); spp = int(arg('--samples', 96)); strips = int(arg('--strips', 1))
     sc = setup(w, h, spp, int(arg('--threads', 2))); build(); lights(); camera()
     if arg('--crop'):
@@ -419,7 +385,7 @@ def screen_mat():
     bar = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.math('GREATER_THAN', mx, .07), nb.math('LESS_THAN', mx, .108)), nb.math('LESS_THAN', nb.math('ABSOLUTE', nb.math('SUBTRACT', nb.math('FRACT', nb.math('MULTIPLY', my, 36)), .5)), .12))
     dot = nb.math('LESS_THAN', nb.math('ADD', nb.math('POWER', nb.math('SUBTRACT', mx, 0), 2), nb.math('POWER', nb.math('SUBTRACT', my, -.01), 2)), .0000025)
     ui = nb.math('MAXIMUM', nb.math('MAXIMUM', ring, bar), dot); AA._set(b, (.012, .014, .02, 1), 'Base Color'); AA._set(b, .05, 'Roughness'); AA._set(b, E('STELLA_SCREEN', 1.5), 'Emission Strength')
-    nb.L.new(nb.mix(ui, lin('#0b1628'), lin('#9fd0ff')), b.inputs['Emission Color']); return m
+    nb.L.new(nb.mix(ui, lin('#161310'), lin('#e8cf9c')), b.inputs['Emission Color']); return m
 
 
 def decor_mats():
@@ -427,8 +393,9 @@ def decor_mats():
     DM.update(cream=cer('d_cream', '#ebe2d0'), sage=cer('d_sage', '#97a58b', .34), terra=cer('d_terra', '#b5694c', .66, 0, .06), white=cer('d_white', '#f1ede4', .24, .35, .02),
               slate=cer('d_slate', '#7a8fa4', .36), sand=AA.flat('d_sand', '#d9c49a', rough=.9), glass=AA.glass('d_glass', '#f4fbf8', .02), glass_sh=AA.glass('d_gsh', '#e0efe9', .012),
               amber=AA.glass('d_amber', '#e2a857', .01), water=AA.glass('d_water', '#f6fbff', .0), navy=AA.flat('d_navy', '#2b4166', rough=.6), alu=AA.flat('d_alu', '#cfcfcb', rough=.32, metal=.9),
-              mirror=AA.flat('d_mirror', '#d9cfbd', rough=.035, metal=1.0), led=AA.led('d_led', (1.0, .80, .52), E('STELLA_LED', 5.0)), lightbox=AA.led('d_lbox', (1.0, .93, .82), E('STELLA_LBOX', 8.0)),
-              screen=screen_mat(), chair=pbr('d_chair', 'linen-blue-ph', tile=.5, tint='#e8edf3', rough=None, bump=.9, sheen=.5, sat=.7, val=1.08))
+              mirror=AA.flat('d_mirror', '#d9cfbd', rough=.035, metal=1.0), led=AA.led('d_led', (1.0, .80, .52), E('STELLA_LED', 8.0)), lightbox=AA.led('d_lbox', (1.0, .93, .82), E('STELLA_LBOX', 8.0)),
+              screen=screen_mat())
+    
     DM['pearl'] = AA.flat('d_pearl', '#f4efe6', rough=.12, coat=1.0); b = DM['pearl'].node_tree.nodes['Principled BSDF']; AA._set(b, 380.0, 'Thin Film Thickness'); AA._set(b, 1.45, 'Thin Film IOR')
     return DM
 
@@ -452,35 +419,6 @@ def pack(kind, brand, x, y, z, rot=0.0, k=1.0, lie=False):
 BOARDS = (.10, .42, .74, 1.06, 1.38); BT = (.025, .012, .012, .012, .025); SY0, SY1 = D - .34, D - .02
 
 
-def shell(M):
-    AA.box('floor', M['floor'], -7, 7, -9, D + 3, -.3, 0, 0)
-    back = AA.box('back', M['wall'], -2.6, 2.6, D, D + .35, -.1, 2.6, 0)
-    boolean(back, prism('cut', arch_pts(0, .42, .70, -.2), D - .05, D + .14)); back.data.materials.append(M['inner'])
-    for pl in back.data.polygons:
-        c = pl.center
-        if abs(c.x) <= .424 and c.z <= 1.124 and D + .005 < c.y < D + .135: pl.material_index = 1
-    AA.box('wl', M['wall'], -2.6, -2.45, -2.0, D + .35, -.1, 2.6, 0); AA.box('wr', M['wall'], 2.45, 2.6, -2.0, D + .35, -.1, 2.6, 0)
-    for x0, x1 in ((-2.45, -.455), (.455, 2.45)): AA.box('skirt', M['trav'], x0, x1, D - .028, D, 0, .075, .004)
-    AA.box('skirt_l', M['trav'], -2.45, -2.45 + .028, -2.0, D - .028, 0, .075, .004); AA.box('skirt_r', M['trav'], 2.45 - .028, 2.45, -2.0, D - .028, 0, .075, .004)
-    arch_ring('frame', 0, .42, .46, .70, D - .03, D + .004, M['trav'], .004)                                       # травертиновая рама арки
-    arch_ring('brass_in', 0, .42, .428, .70, D - .034, D - .028, M['brass'], .0012)                                   # тонкая латунная линия по кромке
-    led = AA.led('st_niche_led', (1.0, .80, .55), E('STELLA_NICHE', 2.5)); arch_ring('niche_led', 0, .405, .418, .70, D + .004, D + .016, led, 0.0).visible_shadow = False
-    prism('mirror', arch_pts(0, .40, .70, .045), D + .118, D + .128, DM['mirror'])                                    # зеркало в нише
-    arch_ring('mirror_frame', 0, .40, .413, .70, D + .104, D + .134, M['brass'], .001)                                # тонкая латунная рама зеркала
-
-
-def shelf_frame(M, x0, x1):
-    top = BOARDS[-1] + BT[-1]
-    for xa, xb in ((x0, x0 + .03), (x1 - .03, x1)): AA.box('post', M['wood_v'], xa, xb, SY0, SY1, 0, top, .0035)
-    for z, t in zip(BOARDS, BT):
-        if t > .02: AA.box('board', M['wood_h'], x0 + .027, x1 - .027, SY0, SY1, z, z + t, .0035)
-        else:
-            AA.box('glass', DM['glass_sh'], x0 + .027, x1 - .027, SY0 + .004, SY1, z, z + t, .0015); AA.box('apron', M['brass'], x0 + .03, x1 - .03, SY0, SY0 + .004, z - .010, z + t + .004, .0012)
-        if z > BOARDS[0]: AA.box('led', DM['led'], x0 + .03, x1 - .03, SY0 + .012, SY0 + .026, z - .007, z - .001, 0).visible_shadow = False        # подсветка под полкой
-    AA.box('back', M['inner'], x0 + .03, x1 - .03, SY1, SY1 + .006, BOARDS[0] + BT[0], top, 0); AA.box('toe', M['wood_h'], x0 + .03, x1 - .03, SY0 + .02, SY0 + .032, 0, BOARDS[0], .002)
-    for xa, xb in ((x0 + .027, x0 + .03), (x1 - .03, x1 - .027)): AA.box('trim', M['brass'], xa, xb, SY0 - .001, SY0 + .008, BOARDS[0] + BT[0], BOARDS[-1], 0)   # латунные вставки по кромке стоек
-
-
 def fill_row(rnd, xa, xb, zb, y, mix, brands, nodrop=False):
     x = xa + .02; kinds = [k for k in mix if not (nodrop and k == 'dropper')]; wts = [mix[k] for k in kinds]; n_tube = 0
     while True:
@@ -493,25 +431,6 @@ def fill_row(rnd, xa, xb, zb, y, mix, brands, nodrop=False):
             if x + w > xb - .02: return x
             pack(kind, br, x + w / 2, y + rnd.uniform(-.012, .012), zb, rnd.uniform(-8, 8) if kind != 'box' else rnd.uniform(0, 1), k); x += w + rnd.uniform(.010, .022)
         x += rnd.choice((0, 0, .02, .05))
-
-
-def build_shelves(M):
-    MIX = dict(a=dict(jar=5, box=3, tube=1), b=dict(pump=3, bottle=3, dropper=2), c=dict(dropper=3, jar=2, box=2, bottle=2), d=dict(pump=3, bottle=3, dropper=2), top=dict(pump=2, bottle=2, dropper=1))
-    for side, x0, x1, brands, seed in (('L', -2.0, -.66, ('dermatime', 'eva', 'biretix', 'dermatime'), 31), ('R', .66, 2.0, ('dermatime', 'endocare', 'biretix', 'iraltone', 'keenwell', 'eva'), 47)):
-        shelf_frame(M, x0, x1); rnd = random.Random(seed); xa, xb = x0 + .04, x1 - .04; rows = [b + t for b, t in zip(BOARDS, BT)]; y = SY0 + .105; items = []
-        plans = ({'L': [[('f', 'a')], [('f', 'b', .55), ('g', .24, 'sphere'), ('f', 'b')], [('f', 'c', .40), ('g', .22, 'plant'), ('f', 'c')], [('f', 'd')], [('g', .30, 'vase1w'), ('f', 'top', .45), ('g', .22, 'sphere')]],
-                  'R': [[('f', 'a', .80), ('g', .24, 'bowl'), ('f', 'a')], [('f', 'b')], [('f', 'c', .50), ('g', .22, 'sphere'), ('f', 'c')], [('f', 'd', .60), ('g', .24, 'plant'), ('f', 'd')],
-                        [('g', .32, 'olive_vase'), ('f', 'top', .40), ('g', .22, 'plant')]]})[side]
-        for i, plan in enumerate(plans):
-            x = xa
-            for tk in plan:
-                if tk[0] == 'f':
-                    xe = xb if len(tk) < 3 else min(xb, x + tk[2])
-                    if i < 4: fill_row(random.Random(seed * 7 + i * 13 + int(x * 100)), x + .03, xe, rows[i], SY0 + .205, MIX[tk[1]], brands, side == 'L')             # второй ряд упаковок глубже
-                    x = fill_row(rnd, x, xe, rows[i], y, MIX[tk[1]], brands, side == 'L')
-                else: items.append((tk[2], x + tk[1] / 2, SY0 + .15, rows[i])); x += tk[1]
-        for kind, x, yy, z in items: ITEMS[kind](M, x, yy, z)
-        print('стеллаж %s: упаковок %d' % (side, sum(1 for o in bpy.data.objects if o.name.startswith('pk_'))), flush=True)
 
 
 def it_vase(prof, mat): return lambda M, x, y, z: lathe('vase', vase_prof(prof), DM[mat], x, y, z)
@@ -550,9 +469,9 @@ def ampoule(x, y, z):
     lathe('amp', [(0, 0), (.0085, 0), (.0085, .036), (.0036, .050), (.0036, .063), (.0001, .065)], DM['glass'], x, y, z, 24); lathe('amp_l', [(0, .004), (.0072, .004), (.0072, .033), (.003, .043), (0, .043)], DM['amber'], x, y, z, 24)
 
 
-def table_set(M):
+def table_set(M, cx=0.0, cy=1.0):
     global DM_BRASS
-    DM_BRASS = M['brass']; cx, cy = 0.0, 1.0
+    DM_BRASS = M['brass']
     for i, (z0, z1, r) in enumerate(((0, .09, .150), (.09, .18, .145), (.18, .27, .152))): disc('ped%d' % i, M['trav_c'] if i != 1 else M['trav_c2'], cx, cy, r, z0 + .001 * i, z1, .003)
     disc('top', M['trav'], cx, cy, .46, .27, .305, .006); zt = .305
     open_book(M, cx - .14, cy + .14, zt)                                                                                                        # раскрытый каталог с цветовыми образцами
@@ -561,46 +480,193 @@ def table_set(M):
     for i in range(8):
         a = math.radians(-8); lx = -.119 + i * .034; ampoule(cx + .19 + lx * math.cos(a), cy - .10 + lx * math.sin(a), zt + .007)
     tray(cx + .22, cy + .10, zt, .22, .12, 4, 'tray2'); pack('dropper', 'dermatime', cx + .13, cy + .115, zt + .007 + .017 * .8, -4, .8, True); pack('dropper', 'endocare', cx + .13, cy + .085, zt + .007 + .017 * .8, 3, .8, True)
-    for i, (dx, dy) in enumerate(((.02, .30), (.09, .33), (.05, .24))): pack('jar', 'dermatime' if i != 1 else 'eva', cx + dx, cy + dy, zt, i * 40, .42)                               # образцы
-    pack('tube', 'biretix', cx + .31, cy + .24, zt + .0085, 20, .5, True); pack('box', None, cx + .36, cy + .12, zt, 12, .55)
-    gx, gy = cx + .30, cy + .22; lathe('wglass', [(0, 0), (.029, 0), (.029, 0), (.0345, .10), (.0315, .10), (.0265, .006), (0, .006)], DM['glass'], gx, gy, zt, 56); lathe('water', [(0, .007), (.0265, .007), (.0325, .072), (0, .072)], DM['water'], gx, gy, zt, 56)
+
+
+# ═════════════════════════════════════════════════════════════ «Кабинет Стеллы» в языке сайта: травертиновая стена с плитами, арка-ниша с зеркалом, две стеклянные витрины, консультационный стол и два строгих кресла
+CAMX = -0.30                                              # камера смотрит строго вдоль +y (вертикали параллельны), смещена влево: слева витрина, в центре арка, справа окно
+ARX, ARR, ARZ = -0.86, .50, 1.34                          # арка-ниша с зеркалом: центр x, полуширина, высота пят
+UL = (-3.30, -1.56); UR = (-.16, 1.58)                    # витрины слева и справа от арки (симметрично относительно неё)
+VZ = (.10, .52, .90, 1.28, 1.66, 2.04, 2.40); VT = (.03, .012, .012, .012, .012, .012, .03)       # дубовое основание, пять стеклянных полок, дубовая крыша
+VSY0, VSY1 = D - .36, D - .02                             # глубина витрины
+SUND = Vector((.62, .66, -.36)).normalized()              # направление солнца (то же в lights())
+FIC2 = []
+
+
+def lib_mats(M):
+    M['twall'] = slabs(AA.weather(pbr('st_twall', 'travertine-ivory', tile=1.2, tint='#f0dfc0', rough=.62, bump=.5, sat=.8, val=.90), color_var=.05, cscale=.7), 1.2, .6, .0035)
+    M['navy_mc'] = AA.weather(AA.flat('st_navy_mc', '#15243d', rough=.84), color_var=.06, cscale=3.0, bump=.05, bscale=260)                     # глубокий синий матовый микроцемент (задники витрин)
+    M['chair_f'] = RL.fabric_linen('st_chair_lin', (.80, .70, .52), 2.0); M['chair_p'] = AA.flat('st_chair_pipe', '#1b2b48', rough=.7); M['brass_s'] = AA.flat('st_brass_s', '#c6ad80', rough=.36, metal=1.0)
+    M['cell'] = AA.weather(pbr('st_cell', 'plaster-light-smooth', tile=1.5, tint='#ecdcc0', rough=.8, bump=.2, val=.95), color_var=.04, cscale=.7)
+    DM['towel'] = AA.weather(AA.flat('d_towel', '#efe6d2', rough=.95, sheen=.5), color_var=.03, cscale=6.0)
+    DM['navy'] = AA.flat('d_navy2', '#1d2d4b', rough=.6); DM['glass_sh'] = AA.glass('d_gsh2', '#f2eadb', .05); DM['glass'] = AA.glass('d_glass2', '#f6f0e4', .02)
+    DM['sage'] = AA.weather(AA.flat('d_sand2', '#d3c4a6', rough=.34, coat=.25), color_var=.035, cscale=4.0); DM['terra'] = AA.weather(AA.flat('d_terra2', '#b47a5c', rough=.66), color_var=.05, cscale=4.0)
+    M['floor'].node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = .38
+    return M
+
+
+def slabs(m, w=1.2, h=.6, mortar=.0035):
+    """плиты облицовки на стене (в плоскости x–z): тонкие швы, плита чуть светлее/темнее соседней"""
+    nb = NB(m); b = nb.bsdf(); tc = nb.n('ShaderNodeTexCoord'); x, y, z = nb.sep(tc.outputs['Object']); cm = nb.n('ShaderNodeCombineXYZ'); nb.L.new(x, cm.inputs['X']); nb.L.new(z, cm.inputs['Y'])
+    br = nb.n('ShaderNodeTexBrick'); br.offset = .5
+    for k, v in (('Scale', 1.0), ('Brick Width', w), ('Row Height', h), ('Mortar Size', mortar), ('Mortar Smooth', .4)): br.inputs[k].default_value = v
+    br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (.95, .935, .905, 1); br.inputs['Mortar'].default_value = (.46, .42, .36, 1)
+    nb.L.new(cm.outputs[0], br.inputs['Vector']); src = b.inputs['Base Color']; c1 = src.links[0].from_socket if src.links else tuple(src.default_value[:3])
+    nb.L.new(nb.mix(1.0, c1, br.outputs['Color'], 'MULTIPLY'), src); return m
+
+
+def shell3(M):
+    AA.box('floor', M['floor'], -9, 9, -9, D + 3, -.3, 0, 0)
+    back = AA.box('back', M['twall'], -4.6, 4.6, D, D + .35, -.1, 3.5, 0); rin = ARR - .003
+    boolean(back, prism('cut', arch_pts(ARX, rin, ARZ, -.2), D - .05, D + .14)); back.data.materials.append(M['inner'])
+    for pl in back.data.polygons:
+        c = pl.center
+        if abs(c.x - ARX) <= rin + .004 and c.z <= ARZ + ARR + .004 and D + .005 < c.y < D + .135: pl.material_index = 1
+    for x0, x1 in ((-4.6, ARX - ARR - .06), (ARX + ARR + .06, 4.6)): AA.box('skirt', M['trav'], x0, x1, D - .026, D, 0, .09, .004)
+    AA.box('cornice', M['inner'], -4.6, 4.6, D - .10, D, 2.80, 3.02, .012); AA.box('cornice2', M['inner'], -4.6, 4.6, D - .05, D, 2.74, 2.80, .006)
+    arch_ring('frame', ARX, ARR, ARR + .06, ARZ, D - .035, D + .004, M['trav'], .004)                                                                    # каменная рама арки
+    arch_ring('brass_in', ARX, ARR, ARR + .007, ARZ, D - .039, D - .031, M['brass'], .0012)                                                              # тонкая латунная линия по кромке
+    led = AA.led('st_niche_led', (1.0, .80, .55), E('STELLA_NICHE', 3.0)); arch_ring('niche_led', ARX, ARR - .02, ARR - .006, ARZ, D + .004, D + .016, led, 0.0).visible_shadow = False
+    prism('mirror', arch_pts(ARX, ARR - .02, ARZ, .045), D + .118, D + .128, DM['mirror'])
+    arch_ring('mirror_frame', ARX, ARR - .02, ARR - .006, ARZ, D + .104, D + .134, M['brass'], .001)                                                      # латунная рама зеркала
+
+
+def vitrine(M, x0, x1, navy):
+    """стеклянная витрина: дубовые стойки и крыша, сатиновые стёкла-полки с латунной окантовкой, подсветка под каждой полкой, глубокий синий задник в части ячеек"""
+    top = VZ[-1] + VT[-1]; xm = (x0 + x1) / 2
+    for xa, xb in ((x0, x0 + .03), (xm - .015, xm + .015), (x1 - .03, x1)): AA.box('post', M['wood_v'], xa, xb, VSY0, VSY1, 0, top, .0035)
+    for i, (z, t) in enumerate(zip(VZ, VT)):
+        if t > .02: AA.box('board', M['wood_h'], x0 + .027, x1 - .027, VSY0, VSY1, z, z + t, .0035)
+        else: AA.box('glass', DM['glass_sh'], x0 + .027, x1 - .027, VSY0 + .004, VSY1, z, z + t, .0015); AA.box('apron', M['brass'], x0 + .03, x1 - .03, VSY0, VSY0 + .004, z - .010, z + t + .004, .0012)
+        if i > 0: AA.box('led', DM['led'], x0 + .03, x1 - .03, VSY0 + .012, VSY0 + .026, z - .007, z - .001, 0).visible_shadow = False
+    AA.box('toe', M['wood_h'], x0 + .03, x1 - .03, VSY0 + .02, VSY0 + .032, 0, VZ[0], .002)
+    for r in range(6):
+        for c, (xa, xb) in enumerate(((x0 + .03, xm - .015), (xm + .015, x1 - .03))): AA.box('back', M['navy_mc'] if (r, c) in navy else M['cell'], xa, xb, VSY1, VSY1 + .006, VZ[r] + VT[r], VZ[r + 1], 0)
+    for xa, xb in ((x0 + .027, x0 + .03), (x1 - .03, x1 - .027)): AA.box('trim', M['brass'], xa, xb, VSY0 - .001, VSY0 + .008, VZ[0] + VT[0], VZ[-1], 0)
+
+
+OBJ = ('sphere', 'olive_vase', 'towels')                  # предметы по рядам снизу вверх: шар, ваза с веточкой, полотенца — и снова
+
+
+def fill_vitrine(M, x0, x1, seed, flip=False):
+    """ритм витрины: на каждой полке одна группа упаковок и один предмет, в соседних ячейках и рядах — шахматный порядок; низ и верх — высокие флаконы/баночки по очереди; между группами воздух"""
+    MIX = (dict(pump=3, bottle=3, dropper=2), dict(jar=5, box=3, tube=1)); BR = ('dermatime', 'eva', 'biretix', 'endocare', 'iraltone', 'keenwell'); rnd = random.Random(seed); xm = (x0 + x1) / 2
+    for r in range(6):
+        zb = VZ[r] + VT[r]
+        for c, (xa, xb) in enumerate(((x0 + .04, xm - .02), (xm + .02, x1 - .04))):
+            w = xb - xa; side = (r + c + (1 if flip else 0)) % 2; pa, pb, ox = ((xa + .08 * w, xa + .56 * w, xa + .80 * w) if side == 0 else (xa + .44 * w, xa + .92 * w, xa + .20 * w))
+            fill_row(random.Random(seed * 13 + r * 31 + c * 7), pa + .02, pb, zb, VSY0 + .205, MIX[r % 2], BR); fill_row(rnd, pa, pb, zb, VSY0 + .105, MIX[r % 2], BR); ITEMS[OBJ[r % 3]](M, ox, VSY0 + .16, zb)
+
+
+def it_towels(M, x, yy, z):
+    """стопка белых полотенец, перехваченная тёмно-синей лентой"""
+    rnd = random.Random(int(abs(x) * 311) + 2); t = 0.0
+    for i in range(3): hh = .046; AA.box('towel', DM['towel'], x - .095 + rnd.uniform(-.004, .004), x + .095 + rnd.uniform(-.004, .004), yy - .07, yy + .07, z + t, z + t + hh, .014); t += hh + .001
+    AA.box('tband', DM['navy'], x - .014, x + .014, yy - .0725, yy + .0725, z, z + t, .003)
+
+
+def rod(name, p0, p1, r, mat, seg=28, parent=None):
+    """латунная труба между двумя точками (не вертикальная)"""
+    p0, p1 = Vector(p0), Vector(p1); d = p1 - p0; h = d.length / 2
+    ob = lathe(name, [(0, -h), (r, -h), (r, -h), (r, h), (r, h), (0, h)], mat, 0, 0, 0, seg); ob.location = (p0 + p1) / 2; ob.rotation_mode = 'QUATERNION'; ob.rotation_quaternion = d.to_track_quat('Z', 'Y')
+    if parent: ob.parent = parent
+    return ob
 
 
 def chair(M, x, y, yaw):
-    root = bpy.data.objects.new('chair', None); link(root); root.location = (x, y, 0); root.rotation_euler = (0, 0, math.radians(yaw)); root.scale = (.82,) * 3; f = DM['chair']
-    for sx in (-.21, .21):
-        for sy in (-.19, .19): lathe('leg', [(.012, 0), (.012, 0), (.0075, .30), (0.0001, .30)], M['brass'], sx, sy, 0, 24).parent = root
-    RL.cushion('cb', f, .56, .52, .08, (0, 0, .305), parent=root, r=.02, rz=.025, belly=.003, wrinkle=.0005, seed=1, n=22)
-    RL.cushion('cs', f, .50, .46, .07, (0, -.02, .378), parent=root, r=.02, rz=.03, crown=.012, crown_b=.15, belly=.006, sag=.003, wrinkle=.0012, seed=2, n=28)
-    RL.cushion('cbk', f, .56, .09, .44, (0, .235, .60), rot=(math.radians(-7), 0, 0), parent=root, r=.025, rz=.03, crown=.010, belly=.006, wrinkle=.001, seed=3, n=28)
+    """строгое консультационное кресло (в метрах): каркас из латунных труб — передние ножки продолжены до подлокотников, задние отклонены назад и несут спинку; дубовые накладки на подлокотниках;
+    сиденье — плотная ткань с «шапкой», прогибом и кантом тёмно-синего цвета по шву; спинка из четырёх стёганых валов (канальная стёжка); латунные «башмаки» на ножках"""
+    root = bpy.data.objects.new('chair', None); link(root); root.location = (x, y, 0); root.rotation_euler = (0, 0, math.radians(yaw)); br = M['brass_s']; f = M['chair_f']; W2, Dd = .27, .25; kr = .06 / .85
+    for sx in (-1, 1):
+        lathe('fleg', [(0, 0), (.0125, 0), (.0125, 0), (.0115, .62), (.0115, .62), (0, .62)], br, sx * W2, -Dd, 0, 28).parent = root                                  # передняя ножка → опора подлокотника
+        rod('rleg', (sx * W2, Dd - .005, 0), (sx * W2, Dd - .005 + .06, .85), .0115, br, 28, root)                                                                    # задняя ножка → стойка спинки
+        for fy in (-Dd, Dd - .005): disc('foot', br, sx * W2, fy, .0145, 0, .011, .003, 24).parent = root
+        zr = .385; ye = Dd - .005 + kr * zr; rod('rail_s', (sx * W2, -Dd, zr), (sx * W2, ye, zr), .0105, br, 24, root)
+        AA.box('arm', M['wood_h'], sx * W2 - .028, sx * W2 + .028, -Dd - .035, Dd + .045, .62, .646, .011).parent = root                                                # дубовая накладка подлокотника
+    rod('rail_f', (-W2, -Dd, .385), (W2, -Dd, .385), .0105, br, 24, root); rod('rail_b', (-W2, Dd - .005 + kr * .385, .385), (W2, Dd - .005 + kr * .385, .385), .0105, br, 24, root)
+    rod('rail_t', (-W2, Dd + .055, .85), (W2, Dd + .055, .85), .0115, br, 28, root)                                                                                    # верхняя перекладина спинки
+    RL.cushion('seat', f, .535, .50, .10, (0, 0, .43), parent=root, r=.03, rz=.04, crown=.022, crown_b=.15, belly=.010, sag=.004, wrinkle=.0012, groove=.0010, seed=2, n=32)
+    pz = .468; px, py = .258, .241                                                                                                                                     # кант по шву верха и боковины сиденья
+    for p0, p1 in (((-px, -py, pz), (px, -py, pz)), ((-px, py, pz), (px, py, pz)), ((-px, -py, pz), (-px, py, pz)), ((px, -py, pz), (px, py, pz))): rod('pipe', p0, p1, .0042, M['chair_p'], 12, root)
+    for i, xc in enumerate((-.1905, -.0635, .0635, .1905)):
+        RL.cushion('chan', f, .127, .07, .39, (xc, Dd + .041 - .0115 - .035 - .005, .655), rot=(math.radians(-4), 0, 0), parent=root, r=.028, rz=.05, crown=.014, belly=.016, wrinkle=.0012, groove=.0016, seed=10 + i, n=26)
 
 
-def stool(M, x, y):
-    m = RL.fabric_boucle('d_stool', (.93, .89, .80), 1.25); lathe('stool_seat', [(0, .40)] + cr([(.0001, .40), (.14, .395), (.168, .41), (.17, .44), (.15, .465), (.08, .475)], 5) + [(0, .477)], m, x, y, 0, 80)
-    disc('stool_col', M['brass'], x, y, .016, .012, .40, .002, 32); disc('stool_base', M['brass'], x, y, .15, 0, .012, .003, 64); torus('stool_ring', .115, .0045, (x, y, .20), (0, 0, 0), M['brass'])
-    for a in (.4, 2.5, 4.6): disc('stool_arm', M['brass'], x + .06 * math.cos(a), y + .06 * math.sin(a), .004, .012, .2, .0008, 12)
 
 
-def column(M, x, y):
-    disc('col', M['trav_c'], x, y, .16, 0, .62, .005, 80); disc('col_cap', M['trav_h'], x, y, .17, .62, .635, .003, 80); sphere('col_pearl', .06, x - .03, y, .635 + .058, DM['pearl'])
-    pack('pump', 'dermatime', x + .09, y + .02, .635, 5, .9); pack('jar', 'eva', x + .03, y - .09, .635, 30, .7)
+def leaf_shadow(S, L_=1.2, k=5.0, seed=3):
+    """тень пальмовой ветви на камне, как на фоновых кадрах сайта: невидимая ветка между солнцем и стеной (камера и отражения её не видят, тень падает)"""
+    before = set(bpy.data.objects); C = Vector(S) - SUND * 1.5; ex = SUND.cross(Vector((0, 0, 1))).normalized(); ey = ex.cross(SUND).normalized(); rnd = random.Random(seed)
+    pts = [C - ex * L_ * .5 - ey * L_ * .10, C - ex * L_ * .16 + ey * L_ * .13, C + ex * L_ * .18 + ey * L_ * .12, C + ex * L_ * .5 - ey * L_ * .08]
+    twig(rnd, OLV, pts, 34, .004, .002, k)
+    for o in set(bpy.data.objects) - before: o.visible_camera = False; o.visible_glossy = False; o.visible_diffuse = False; o.visible_transmission = False
 
 
-def wall_display(M):
-    cz = 1.55; AA.box('lbox', DM['lightbox'], -.30, .30, D - .026, D - .014, cz - .30, cz + .30, 0).visible_shadow = False
-    for a, b_, c, e in ((-.31, .31, cz - .31, cz - .30), (-.31, .31, cz + .30, cz + .31), (-.31, -.30, cz - .31, cz + .31), (.30, .31, cz - .31, cz + .31)): AA.box('lb_f', M['brass'], a, b_, D - .03, D - .012, c, e, .0008)
-    zs = cz - .27; AA.box('wsh', DM['glass_sh'], -.27, .27, D - .13, D - .016, zs, zs + .012, .0015); AA.box('wsh_f', M['brass'], -.27, .27, D - .13, D - .125, zs - .004, zs + .016, .001)
-    for i, (kd, br, dx) in enumerate((('dropper', 'dermatime', -.20), ('jar', 'eva', -.11), ('bottle', 'endocare', -.01), ('pump', 'dermatime', .09), ('dropper', 'biretix', .17), ('jar', 'dermatime', .23))): pack(kd, br, dx, D - .075, zs + .012, i * 20, .92)
+def plants(M):
+    pot(2.30, 2.04, .20, .38, DM['white']); tree(2.30, 2.04, .36, 1.55, random.Random(17), FIC2, nbr=9, cnt=13, k=1.0, r0=.017, spread=1.1)                      # один высокий фикус у окна
 
 
 def build():
-    global BARK, DM_SOIL, DM_GOBO, OLV, FIC, PKM
-    M = make_materials(); decor_mats(); BARK = M['bark']; DM_SOIL = M['soil']; DM_GOBO = M['gobo']; OLV = olive_leaves(); FIC = ficus_leaves(); PKM = PK.M()
-    shell(M); build_shelves(M); table_set(M); chair(M, -1.12, 1.55, 58); chair(M, 1.0, 1.12, -68)    # левый нижний угол кадра остаётся чистым: под шар-Стеллу страницы; stool(M, 1.50, 1.45); column(M, .78, 1.98); wall_display(M)
-    pot(2.18, 2.02, .16, .30, DM['white']); tree(2.18, 2.02, .29, 1.15, random.Random(11), OLV, nbr=9, cnt=30, k=1.25, r0=.014)                       # высокая олива в углу справа
-    pot(1.93, 1.02, .15, .27, DM['terra']); tree(1.93, 1.02, .26, .95, random.Random(13), FIC, nbr=7, cnt=12, k=1.0, r0=.013)                            # фикус
-    window_curtain(M)
+    global BARK, DM_SOIL, DM_GOBO, OLV, FIC, FIC2, PKM
+    ITEMS.update(towels=it_towels); M = make_materials(); decor_mats(); lib_mats(M); BARK = M['bark']; DM_SOIL = M['soil']; DM_GOBO = M['gobo']; OLV = olive_leaves(); FIC = ficus_leaves(); FIC2 = ficus_big_leaves(); PKM = PK.M()
+    shell3(M); vitrine(M, *UL, navy={(1, 0), (3, 1), (5, 0)}); fill_vitrine(M, *UL, 11); vitrine(M, *UR, navy={(1, 1), (3, 0), (5, 1)}); fill_vitrine(M, *UR, 23, True)
+    table_set(M, ARX, 1.40); chair(M, ARX - .98, 1.52, 62); chair(M, ARX + .98, 1.52, -62); plants(M); window_curtain(M); leaf_shadow((-.55, D, 2.35), 1.6, 7.0); leaf_shadow((1.30, D, 2.40), 1.4, 6.0, 5)
     print('сцена: объектов %d' % len(bpy.data.objects), flush=True)
+
+
+
+
+def window_curtain(M):
+    x0, x1, z0, z1 = 2.36, 2.98, .12, 2.55; AA.box('win', AA.led('st_win', (1.0, .96, .88), E('STELLA_WIN', 7.0)), x0, x1, D - .012, D - .004, z0, z1, 0)
+    for xa, xb, za, zb in ((x0 - .035, x0, z0 - .035, z1 + .035), (x1, x1 + .035, z0 - .035, z1 + .035), (x0, x1, z0 - .035, z0), (x0, x1, z1, z1 + .035), (x0, x1, 1.28, 1.31), (x0 + (x1 - x0) / 2 - .012, x0 + (x1 - x0) / 2 + .012, z0, z1)): AA.box('wf', M['inner'], xa, xb, D - .03, D - .002, za, zb, .002)
+    m = bpy.data.materials.new('curtain'); nb = NB(m); b = nb.bsdf(); AA._set(b, (.95, .91, .83, 1), 'Base Color'); AA._set(b, .92, 'Roughness'); tr = nb.n('ShaderNodeBsdfTranslucent'); tr.inputs['Color'].default_value = (.95, .88, .75, 1)
+    mx = nb.n('ShaderNodeMixShader'); mx.inputs['Fac'].default_value = .6; out = next(n for n in nb.N if n.type == 'OUTPUT_MATERIAL'); nb.L.new(b.outputs['BSDF'], mx.inputs[1]); nb.L.new(tr.outputs['BSDF'], mx.inputs[2]); nb.L.new(mx.outputs['Shader'], out.inputs['Surface'])
+    bm = bmesh.new(); nx = 110; xa = 2.16; wd = 1.10
+    cols = [[bm.verts.new((xa + wd * i / nx, D - .075 - .026 * math.sin(2 * math.pi * (wd * i / nx) / .088 + .4), zz)) for zz in (.0, 1.3, 2.62)] for i in range(nx + 1)]
+    for i in range(nx):
+        for j in range(2): f = bm.faces.new([cols[i][j], cols[i + 1][j], cols[i + 1][j + 1], cols[i][j + 1]]); f.smooth = True
+    me = bpy.data.meshes.new('curtain'); bm.to_mesh(me); bm.free(); me.materials.append(m); link(bpy.data.objects.new('curtain', me))
+    AA.box('rod_c', M['brass'], 2.10, 3.30, D - .09, D - .075, 2.62, 2.645, .006)
+
+
+def ficus_big_leaves():
+    ma = RL.leaf_material('fig_a', (.03, .07, .025), (.10, .20, .05)); mb = RL.leaf_material('fig_b', (.05, .09, .03), (.14, .25, .07), under=True); out = []
+    for m in (ma, mb): out.extend(RL.leaf_variants(.25, .115, 3, 'ficus', (m,)))
+    return out
+
+
+def lights():
+    d = Vector((.62, .66, -.36)).normalized(); center = Vector((-1.5, 2.0, 2.1))
+    sn = bpy.data.lights.new('sun', 'SUN'); sn.energy = E('STELLA_SUN', 44.0); sn.angle = math.radians(E('STELLA_SUNANG', 2.4)); sn.color = (1.0, .92, .78)
+    so = bpy.data.objects.new('sun', sn); link(so); so.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    def area(nm, loc, aim, size, size_y, energy, col):
+        a = bpy.data.lights.new(nm, 'AREA'); a.shape = 'RECTANGLE'; a.size = size; a.size_y = size_y; a.energy = energy; a.color = col; o = link(bpy.data.objects.new(nm, a)); o.location = loc
+        o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
+    area('fill', (CAMX + .5, -3.2, 1.7), (CAMX, 1.5, 1.0), 3.0, 2.0, E('STELLA_FILL', 40.0), (1.0, .95, .88)).visible_camera = False
+    area('floor_fill', (CAMX, .6, 3.3), (CAMX, .6, 0.0), 6.0, 4.0, E('STELLA_FLOORFILL', 700.0), (1.0, .93, .82)).visible_camera = False                                       # верхний мягкий свет: пол светлее стен, как у кадров room-*
+    area('win_l', (-4.8, -2.4, 2.1), (-1.2, 1.6, 1.1), 2.4, 2.6, E('STELLA_WINL', 240.0), (1.0, .95, .86)).visible_camera = False                         # окно слева-спереди (за кадром): мягкий дневной свет, отражение в зеркале и полу
+    area('win_r', (2.55, D - .25, 1.5), (1.2, 1.0, 1.0), .6, 2.0, E('STELLA_WINR', 160.0), (1.0, .94, .84)).visible_camera = False                          # свет из окна справа
+    w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (.96, .93, .88, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = E('STELLA_WORLD', .10); bpy.context.scene.world = w
+    cm = AA.led('ceil', (1.0, .93, .80), E('STELLA_CEIL', .8)); ce = AA.box('ceil', cm, -9, 9, -9, 8, 3.4, 3.41, 0); ce.visible_camera = False; ce.visible_shadow = False
+    fw = AA.box('frontwall', AA.led('frontwall', (1.0, .93, .82), E('STELLA_FRONT', .8)), -9, 9, -3.3, -3.29, -.3, 3.4, 0); fw.visible_camera = False; fw.visible_shadow = False                  # тёплая стена за камерой: отражается в зеркале и полу
+    t = center - d * 7.0; ex = d.cross(Vector((0, 0, 1))).normalized(); ey = ex.cross(d).normalized(); gm = DM_GOBO
+    def bar(u0, v0, u1, v1):
+        b = AA.box('gobo', gm, -.5, .5, -.5, .5, -.5, .5, 0); b.scale = (abs(u1 - u0), .05, abs(v1 - v0)); b.location = t + ex * ((u0 + u1) / 2) + ey * ((v0 + v1) / 2)
+        b.rotation_euler = Matrix((ex, d, ey)).transposed().to_euler(); b.visible_camera = False; b.visible_glossy = False; b.visible_transmission = False
+    U, V = 1.5, 1.05
+    for u in (-U, -U / 3, U / 3, U): bar(u - .05, -V, u + .05, V)
+    for v in (-V, 0, V): bar(-U, v - .05, U, v + .05)
+    bar(-U - 4, V, U + 4, V + 4); bar(-U - 4, -V - 4, U + 4, -V); bar(-U - 4, -V, -U, V); bar(U, -V, U + 4, V)
+    hz = E('STELLA_HAZE', .010)
+    if hz > 0:
+        m = bpy.data.materials.new('haze'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); vs = nt.nodes.new('ShaderNodeVolumeScatter'); vs.inputs['Density'].default_value = hz; vs.inputs['Anisotropy'].default_value = .55; vs.inputs['Color'].default_value = (1.0, .96, .88, 1)
+        o = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(vs.outputs[0], o.inputs['Volume']); hb = AA.box('haze', m, -4.4, 4.4, -2.0, D - .002, .002, 2.7, 0); hb.visible_shadow = False
+
+
+def camera():
+    cd = bpy.data.cameras.new('Cam'); cd.sensor_width = 36; cd.lens = E('STELLA_LENS', 28); cd.shift_y = E('STELLA_SHIFT', .016); cd.dof.use_dof = E('STELLA_FSTOP', 5.6) > 0; cd.dof.focus_distance = E('STELLA_FOCUS', 4.2); cd.dof.aperture_fstop = max(.5, E('STELLA_FSTOP', 5.6))
+    c = bpy.data.objects.new('Camera', cd); link(c); bpy.context.scene.camera = c; c.location = Vector((CAMX, -2.2, E('STELLA_CAMZ', 1.10))); c.rotation_euler = (math.pi / 2, 0, 0)
+
+
 
 
 if __name__ == '__main__':
