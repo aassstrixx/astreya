@@ -115,3 +115,6 @@ body.embed .ribbon,body.embed .hd{display:none}body.embed .sec,body.embed .cab{p
 
 .pcard.now{background:rgba(255,255,255,.35);border-style:dashed}.pc-row b.ask{font:500 22px/1.2 var(--serif);color:var(--mut)}
 .after{margin:8px 0;padding-left:18px;display:grid;gap:8px;font-size:13px}.flow-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding:10px 14px;border-radius:12px;background:rgba(176,142,78,.12);font-size:12.5px;line-height:1.45;color:var(--mut)}.flow-note .ic{margin-top:2px;color:var(--gold2)}
+/* узкие экраны: таблицы внутри карточек прокручиваются внутри карточки, а не расширяют страницу */
+@media (max-width:760px){.card:has(table.t){overflow-x:auto}.card table.t{min-width:520px}.states .pcard,.state{min-width:0}.hb{grid-template-columns:100px 1fr 34px}}
+.cab>*,.cab-body>*,.two-col>*,.three-col>*,.adm-grid>*,.status-grid>*{min-width:0}

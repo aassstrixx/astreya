@@ -1,0 +1,44 @@
+/* ASTREYA · презентация для руководства — «Экосистема клиентов». Изолированно: concept/accounts/deck/. Слайд — сцена 1920×1080, масштабируется по окну. */
+html,body{height:100%;overflow:hidden;background:#0b1a33}
+body{font-size:22px;line-height:1.5}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;background:var(--cream)}
+.slide{position:absolute;inset:0;display:none;padding:96px 120px 84px;background:linear-gradient(180deg,#f8f3e8,#f1e8d4);overflow:hidden}
+.slide.on{display:block;animation:sl .55s var(--ease)}@keyframes sl{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+.slide::before{content:"";position:absolute;right:-120px;top:-60px;width:900px;height:700px;background:url(../../../assets/bg/silk-t.webp) 0 0/100% 100% no-repeat;opacity:.5;pointer-events:none;-webkit-mask-image:radial-gradient(60% 60% at 60% 40%,#000,transparent);mask-image:radial-gradient(60% 60% at 60% 40%,#000,transparent)}
+.slide>*{position:relative}
+.tr{position:absolute!important;left:120px;top:44px;font:700 17px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--gold2)}
+.pn{position:absolute!important;right:120px;top:44px;font:700 17px/1 var(--sans);letter-spacing:.18em;color:var(--mut2)}
+.ft{position:absolute!important;left:120px;right:120px;bottom:34px;font-size:17px;line-height:1.4;color:var(--mut2);border-top:1px solid var(--line);padding-top:12px}
+.slide h2{font-size:62px;line-height:1.08;max-width:1560px;margin:0 0 40px}.slide h2 em{font-style:normal;color:var(--gold2)}
+.slide h3{font-size:34px;margin:0 0 12px}.slide h4{font:700 19px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);margin:0 0 10px}
+.slide p{font-size:28px;line-height:1.45}.slide .small{font-size:23px}.slide ul{margin:0;padding-left:1.1em;display:grid;gap:12px}
+.slide li{font-size:27px;line-height:1.4}.slide ul.small li{font-size:23px}
+.cols{display:grid;gap:30px}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}.c21{grid-template-columns:1.6fr 1fr}.c12{grid-template-columns:1fr 1.6fr}
+.bx{padding:30px 34px;border-radius:22px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,0) 60%),#faf5e8;box-shadow:inset 0 1px 0 #fff,var(--sh)}
+.bx.dk{background:linear-gradient(160deg,#16294f,#0b1a33);color:#f3ecdc;border:0}.bx.dk h3,.bx.dk h4{color:#f6efdd}.bx.dk h4{color:#e0c88c}.bx.dk li,.bx.dk p{color:#f3ecdc}
+.bx.gd{background:linear-gradient(135deg,#f3dfae,#e2c27a);border-color:#c9a45c}
+.num{font:500 96px/1 var(--serif);color:var(--navy)}.num small{font:700 19px/1.35 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mut2);display:block;margin-top:8px}
+.slide table.t{font-size:23px}.slide .t th{font-size:15px}.slide .t td,.slide .t th{padding:15px 18px}
+.pill{display:inline-block;padding:5px 14px;border-radius:99px;font:700 17px/1.3 var(--sans);letter-spacing:.06em;background:rgba(120,84,40,.12);color:var(--gold2)}.pill.g{background:var(--okbg);color:var(--ok)}.pill.r{background:var(--badbg);color:var(--bad)}.pill.y{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--navy);color:#e9d9ae}
+.big{font:500 42px/1.2 var(--serif)}
+/* титул */
+.s-title{background:linear-gradient(90deg,rgba(11,26,51,.96),rgba(11,26,51,.8) 50%,rgba(11,26,51,.3)),url(../../../assets/utility/salon-wide.webp) 60% 80%/cover;color:#f6efdd;padding-top:260px}
+.s-title::before{display:none}.s-title h1{font-size:104px;line-height:1.02;color:#fff;max-width:1250px}.s-title p{color:rgba(246,239,221,.85);max-width:1000px;font-size:34px;margin-top:34px}.s-title .tr,.s-title .pn,.s-title .ft{color:#e0c88c;border-color:rgba(224,200,140,.3)}
+.s-sec{background:linear-gradient(160deg,#16294f,#0b1a33);color:#f6efdd;padding-top:330px}.s-sec::before{opacity:.18}.s-sec h2{color:#fff;font-size:84px}.s-sec p{color:rgba(246,239,221,.8);font-size:28px;max-width:1000px}
+.fr{border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--sh);background:#fff;position:relative}.fr iframe{width:1440px;height:820px;border:0;transform-origin:0 0;display:block}.fr .fr-b{position:absolute;left:0;top:0;right:0;height:30px;background:#ece2cc;display:flex;gap:6px;align-items:center;padding:0 12px;font:700 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mut2);z-index:2}.fr .fr-b i{width:9px;height:9px;border-radius:50%;background:rgba(120,84,40,.3)}
+.fr .fr-in{position:absolute;left:0;top:30px;transform-origin:0 0}
+/* диаграммы */
+.flow{display:flex;align-items:stretch;gap:0}.flow .st{flex:1;padding:22px 24px;border:1px solid var(--line);background:#faf5e8;position:relative;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%,26px 50%);margin-right:-10px}.flow .st:first-child{clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%)}
+.flow .st b{display:block;font:500 30px/1.2 var(--serif);margin-bottom:8px}.flow .st span{font-size:20px;color:var(--mut)}.flow .st.n{background:var(--navy);color:#f3ecdc}.flow .st.n b{color:#fff}.flow .st.n span{color:rgba(243,236,220,.75)}
+.hb2{display:grid;grid-template-columns:250px 1fr 70px;gap:12px;align-items:center;font-size:22px;margin:14px 0}.hb2 div{height:22px;border-radius:12px;background:rgba(120,84,40,.12);overflow:hidden}.hb2 i{display:block;height:100%;border-radius:12px}.hb2 b{text-align:right}
+.mx{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:6px;width:560px;height:420px}.mx div{border-radius:14px;padding:12px;font-size:15px;line-height:1.3;background:rgba(120,84,40,.08);display:flex;flex-direction:column;gap:5px}.mx .h{background:#f6e1df}.mx .m{background:#f8ecd2}.mx .l{background:#e4f1e8}
+.score{display:inline-flex;gap:3px}.score i{width:12px;height:12px;border-radius:50%;background:rgba(120,84,40,.2)}.score i.f{background:var(--navy)}
+.gantt{display:grid;gap:8px}.gr{display:grid;grid-template-columns:520px 1fr;gap:16px;align-items:center;font-size:24px}.gr .trk{position:relative;height:26px;border-radius:13px;background:rgba(120,84,40,.1)}.gr .trk i{position:absolute;top:0;height:100%;border-radius:13px;background:linear-gradient(90deg,#d7b772,#b08e4e)}
+.chart{display:flex;align-items:flex-end;gap:26px;height:340px;padding:0 10px;border-bottom:2px solid var(--line)}.chart .grp{display:flex;align-items:flex-end;gap:8px;flex:1;height:100%;justify-content:center}.chart .bar{width:54px;border-radius:10px 10px 0 0;position:relative;min-height:3px}.chart .bar b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:700 15px/1 var(--sans);white-space:nowrap;padding-bottom:6px}.chart .bar.neg{border-radius:0 0 10px 10px}
+.lg{display:flex;gap:22px;font-size:16px;margin-top:10px}.lg i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+/* навигация */
+#nav{position:fixed;left:0;right:0;bottom:0;height:40px;z-index:10;display:flex;align-items:center;gap:14px;padding:0 18px;color:#e9d9ae;font:600 13px/1 var(--sans);background:rgba(11,26,51,.92)}#nav button{border:0;background:rgba(255,255,255,.1);color:#fff;width:30px;height:26px;border-radius:8px}#nav .pb{flex:1;height:3px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}#nav .pb i{display:block;height:100%;background:#d7b772;transition:width .4s var(--ease)}
+#ov{position:fixed;inset:0;z-index:20;background:rgba(11,26,51,.96);overflow:auto;padding:40px;display:none;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;align-content:start}#ov.on{display:grid}#ov button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#f3ecdc;border-radius:12px;padding:12px;text-align:left;font:600 13px/1.35 var(--sans)}#ov button b{display:block;color:#e0c88c;font-size:11px;letter-spacing:.14em;margin-bottom:4px}
+@media print{html,body{overflow:visible;background:#fff}#stage{position:static;transform:none!important;width:auto;height:auto}.slide{display:block!important;position:relative;width:1920px;height:1080px;page-break-after:always;animation:none}#nav,#ov{display:none!important}@page{size:1920px 1080px;margin:0}}
+
+.slide.tight table.t{font-size:20px}.slide.tight .t td,.slide.tight .t th{padding:7px 14px}.slide.tight h2{margin-bottom:22px}

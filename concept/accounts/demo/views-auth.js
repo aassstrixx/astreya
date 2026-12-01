@@ -178,7 +178,7 @@
         <h4>Документы</h4><ul class="docs">${(who === 'pro' ? PRO_DOCS.slice(0, 3) : CL_DOCS.slice(0, 3)).map(([k, t], i) => `<li>${ic('file')}<span>${t}</span><span class="badge ${st === 'info' && i === 2 ? 'info' : st === 'rejected' ? 'bad' : st === 'review' ? 'warn' : 'ok'}">${st === 'info' && i === 2 ? 'заменить' : st === 'rejected' ? 'не принят' : st === 'review' ? 'на проверке' : 'принят'}</span></li>`).join('')}</ul>
         <div class="flow-nav">${st === 'info' ? '<button class="btn" data-act="supp">Дополнить документы</button>' : st === 'rejected' ? '<button class="btn" data-act="resub">Подать заново</button>' : st === 'approved' ? `<a class="btn gold" href="#/cab/${who}/home">Открыть кабинет</a>` : '<span class="small mut">Мы напишем, как только статус изменится.</span>'}<a class="btn ghost" href="#/cab/${who}/notes">Уведомления</a></div></div>
       <aside class="mail"><div class="mail-h"><i></i><i></i><i></i><span>Так выглядит уведомление</span></div><div class="mail-b"><b>${tx.mail[0]}</b><p>${tx.mail[1]}</p><p class="tiny mut">Письмо и сообщение в кабинете · данные обработаны по 152-ФЗ</p></div>
-        <div class="mail-n"><b>Что видит пользователь до решения</b><p>${st === 'approved' ? 'Профессиональные цены и условия.' : 'Только розничные цены. Профессиональный прайс не показывается и не попадает в код страницы.'}</p></div></aside>
+        <div class="mail-n"><b>Что видит пользователь до решения</b><p>${st === 'approved' ? 'Профессиональные цены и условия.' : 'Только розничные цены. В рабочей версии профессиональный прайс не показывается и не попадает в код страницы.'}</p></div></aside>
     </div></section>`;
   };
   D.acts.setst = t => { const [w, s] = t.dataset.id.split(':'); D.S.st[w] = s; D.render(); };
