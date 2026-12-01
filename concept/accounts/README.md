@@ -10,7 +10,8 @@
 |---|---|
 | Вход в материалы | `index.htm` |
 | Интерактивная демонстрация | `demo/index.htm` |
-| Презентация для руководства (34 слайда; ←/→, G — обзор, F — экран; печать в PDF) | `deck/index.htm` |
+| Презентация для руководства (веб, 34 слайда; ←/→, G — обзор, F — экран; печать в PDF) | `deck/index.htm` |
+| **Презентация в PowerPoint** (35 слайдов, редактируемые таблицы и диаграммы) | `Astreya-ekosistema-klientov.pptx` (сборка: `deck/build-pptx.js`, скриншоты: `deck/shots/`) |
 | Исследование сайта | `docs/01-RESEARCH.md` |
 | Концепция (категории, регистрация, документы, цены, кабинеты, Stella, админка) | `docs/02-CONCEPT.md` |
 | Стратегия, сравнение, риски | `docs/03-STRATEGY.md` |
@@ -21,9 +22,10 @@
 concept/accounts/
 ├── README.md
 ├── index.htm
+├── Astreya-ekosistema-klientov.pptx
 ├── shared/   concept.css  model.js
 ├── demo/     index.htm  core.js  views-auth.js  views-cab.js  views-misc.js  demo.css
-├── deck/     index.htm  deck.js  deck.css  slides-1.js  slides-2.js
+├── deck/     index.htm  deck.js  deck.css  slides-1.js  slides-2.js  build-pptx.js  shots/*.jpg
 └── docs/     01-RESEARCH.md  02-CONCEPT.md  03-STRATEGY.md  04-ECONOMICS-ROADMAP.md
 ```
 Единственные файлы вне `concept/accounts/`, которые менялись в той же сессии по другим задачам: страницы сайта «Новости», «Контакты», «Партнёрам» и их ресурсы — они к концепции не относятся (отдельные коммиты).
