@@ -153,7 +153,7 @@ body[data-page="start"] .nav a.nl:hover,body[data-page="start"] .nav a.nl.on{col
 .st-page .plan-colB{min-width:0;position:sticky;top:calc(var(--hdr,84px) + 16px);display:flex;flex-direction:column;gap:clamp(16px,1.8vw,24px)}
 .st-page .plan-sec{padding:clamp(14px,1.6vw,22px) 0 0}
 .st-page .plan-sec h3{counter-increment:pls;display:flex;align-items:baseline;gap:14px;margin:0 0 clamp(14px,1.6vw,22px);padding-bottom:12px;border-bottom:1px solid var(--st-line-2);font:400 clamp(24px,2.2vw,34px)/1.1 var(--serif);letter-spacing:-.01em;text-transform:none;color:var(--st-ink)}
-.st-page .plan-sec h3::before{content:counter(pls,decimal-leading-zero);font:700 11.5px/1 var(--sans);letter-spacing:.2em;color:var(--st-gold-d)}
+.st-page .plan-sec h3::before{content:none}          /* цифры 01–04 перед заголовками разделов убраны по просьбе заказчика */
 .st-page .plan-colB .plan-sec{padding-top:0}
 .st-page .plan-colB .plan-sec h3{counter-increment:none}
 .st-page .plan-colB .plan-sec h3::before{content:"";width:22px;height:1px;background:var(--st-gold);align-self:center}
@@ -212,7 +212,7 @@ body[data-page="start"] .nav a.nl:hover,body[data-page="start"] .nav a.nl.on{col
 .st-page .plan-cta{position:relative;padding:clamp(22px,2.4vw,32px);gap:14px;border-radius:6px;border:0;overflow:hidden;background:linear-gradient(160deg,#17305a,#0b1a33);box-shadow:0 1px 0 rgba(255,255,255,.1) inset,0 34px 50px -30px rgba(11,26,51,.85)}
 .st-page .plan-cta::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--st-gold),#d8bd82 45%,var(--st-gold))}
 .st-page .plan-main{width:100%;justify-content:center;min-height:56px;font-size:15px;background:linear-gradient(180deg,#f7f1e3,#eadfc4);color:var(--st-ink);box-shadow:0 14px 22px -12px rgba(0,0,0,.5)}
-.st-page .plan-main:hover{background:#fff}
+
 .st-page .plan-mainfine{font:400 13px/1.5 var(--sans);color:rgba(247,241,227,.72)}
 .st-page .plan-sec-actions{width:100%;gap:8px;margin-top:2px}
 .st-page .plan-sec-actions .btn{flex:1 1 auto;min-height:44px;justify-content:center;font-size:13.5px}
@@ -339,7 +339,7 @@ body[data-page="start"] .nav a.nl:hover,body[data-page="start"] .nav a.nl.on{col
 .st-wash{background:linear-gradient(90deg,rgba(250,246,236,.74) 0,rgba(250,246,236,.5) 34%,rgba(250,246,236,0) 60%),linear-gradient(180deg,rgba(247,242,230,.55) 0,rgba(247,242,230,0) 24%)}
 
 /* фоновые текстуры (общая система backdrops): обёртка прозрачна, цвет страницы лежит на #main, текстурные полосы лежат над ним и под содержимым */
-.st-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:url(../assets/bg/silk-t.webp?v=98324852) 50% 40%/cover no-repeat;opacity:.38}
+.st-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:url(../assets/bg/silk-t.webp?v=cfc45963) 50% 40%/cover no-repeat;opacity:.38}
 
 /* ---------- фон «Старта» (26.11.2026): комната со стеллажами (assets/utility/stella-bg.webp 2880×1620, Blender: tools/showroom-assets/utility/stella_library.py,
    цвет — stella_bg_grade.py): стеллажи с упаковками, арочное зеркало, круглый стол. Слева кадр под заголовком, справа — под листом диалога; дымка тёплая (не белая) и легче,
@@ -353,3 +353,43 @@ body[data-page="start"] .nav a.nl:hover,body[data-page="start"] .nav a.nl.on{col
 
 /* талисман Стеллы стоит в той же ячейке, что и текст слева, и на невысоких окнах наезжал на плашку с пунктами и абзац: под текстом оставлено место ровно по высоте талисмана */
 @media (min-width:1001px){.st-head{padding-bottom:calc(clamp(150px,15.5vw,250px) + clamp(4px,1.2vh,22px) + 6px)}}
+
+/* ---------- итог плана: плавное наведение на «Получить подбор от менеджера» ----------
+   Раньше при наведении фон-градиент заменялся сплошным белым: CSS не анимирует переход градиент → цвет, и кнопка «мигала». Теперь фон не меняется, а поверх него плавно проявляется светлый слой (opacity),
+   кнопка чуть приподнимается, тень растёт, стрелка уезжает вправо. Только opacity/transform/box-shadow; без наведения (телефон) и в html.lite — без движения. */
+.st-page .plan-main{position:relative;isolation:isolate;overflow:hidden;transition:transform .5s cubic-bezier(.22,.8,.2,1),box-shadow .5s cubic-bezier(.22,.8,.2,1)}
+.st-page .plan-main::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#fffdf7,#fbf3df);opacity:0;transition:opacity .45s ease}
+.st-page .plan-main svg{transition:transform .5s cubic-bezier(.22,.8,.2,1)}
+.st-page .plan-main:hover,.st-page .plan-main:active,.st-page .plan-main:focus-visible{background:linear-gradient(180deg,#f7f1e3,#eadfc4);color:var(--st-ink)}          /* общий .btn-fill:hover (css/base.css) красит кнопку в тёмно-синий при тёмно-синем тексте — это и было «миганием»; здесь фон и цвет не меняются */
+.st-page .plan-main:focus-visible{outline:2px solid #f7f1e3;outline-offset:3px}
+@media (hover:hover) and (pointer:fine){
+  .st-page .plan-main:hover{transform:translateY(-2px);box-shadow:0 22px 30px -14px rgba(0,0,0,.55)}
+  .st-page .plan-main:hover::before{opacity:1}
+  .st-page .plan-main:hover svg{transform:translateX(5px)}
+}
+.st-page .plan-main:active{transform:translateY(0);transition-duration:.12s}
+html.lite .st-page .plan-main,html.lite .st-page .plan-main::before,html.lite .st-page .plan-main svg{transition:none}
+html.lite .st-page .plan-main:hover{transform:none}
+
+/* ---------- итог плана: фоновые текстуры из банка (assets/bg) ----------
+   На бумаге карточки — шёлк справа сверху и крем слева снизу (поверх них светлая вуаль, поэтому текстура мягкая); вокруг карточки на всю ширину экрана — тёплые пятна и «смазка» с растушёванными краями.
+   Слои статичные, без смешивания и анимации (прокрутка не тяжелеет); на телефоне — лёгкие варианты -m. */
+.st-page .plan-card{background:
+  linear-gradient(rgba(252,248,236,.52),rgba(252,248,236,.52)),
+  url(../assets/bg/silk-t.webp?v=cfc45963) 100% 0/80% auto no-repeat,
+  url(../assets/bg/cream-t.webp?v=cfc45963) 0 100%/72% auto no-repeat,
+  linear-gradient(135deg,#fdfaf2 0%,#f7efdd 55%,#efe3c8 100%)}
+.st-page [data-plan-result]{position:relative;isolation:isolate}
+.st-page [data-plan-result]::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;width:100vw;margin-left:-50vw;top:-70px;bottom:-90px;
+  background:radial-gradient(46% 60% at 8% 30%,rgba(255,226,166,.26),transparent 72%),radial-gradient(50% 62% at 94% 72%,rgba(236,214,166,.3),transparent 72%),
+    url(../assets/bg/smear-t.webp?v=cfc45963) 50% 20%/cover no-repeat;opacity:.9;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 88%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 88%,transparent 100%)}
+@media (max-width:700px){
+  .st-page .plan-card{background:
+    linear-gradient(rgba(252,248,236,.52),rgba(252,248,236,.52)),
+    url(../assets/bg/silk-m.webp?v=cfc45963) 100% 0/100% auto no-repeat,
+    url(../assets/bg/cream-m.webp?v=cfc45963) 0 100%/90% auto no-repeat,
+    linear-gradient(135deg,#fdfaf2 0%,#f7efdd 55%,#efe3c8 100%)}
+  .st-page [data-plan-result]::before{background:radial-gradient(60% 40% at 10% 20%,rgba(255,226,166,.26),transparent 72%),url(../assets/bg/smear-m.webp?v=cfc45963) 50% 20%/cover no-repeat}
+}
+@media print{.st-page [data-plan-result]::before{display:none}.st-page .plan-card{background:#fff}}
