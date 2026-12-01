@@ -339,7 +339,7 @@ body[data-page="start"] .nav a.nl:hover,body[data-page="start"] .nav a.nl.on{col
 .st-wash{background:linear-gradient(90deg,rgba(250,246,236,.74) 0,rgba(250,246,236,.5) 34%,rgba(250,246,236,0) 60%),linear-gradient(180deg,rgba(247,242,230,.55) 0,rgba(247,242,230,0) 24%)}
 
 /* фоновые текстуры (общая система backdrops): обёртка прозрачна, цвет страницы лежит на #main, текстурные полосы лежат над ним и под содержимым */
-.st-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:url(../assets/bg/silk-t.webp?v=cfc45963) 50% 40%/cover no-repeat;opacity:.38}
+.st-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:url(../assets/bg/silk-t.webp?v=d2a2f849) 50% 40%/cover no-repeat;opacity:.38}
 
 /* ---------- фон «Старта» (26.11.2026): комната со стеллажами (assets/utility/stella-bg.webp 2880×1620, Blender: tools/showroom-assets/utility/stella_library.py,
    цвет — stella_bg_grade.py): стеллажи с упаковками, арочное зеркало, круглый стол. Слева кадр под заголовком, справа — под листом диалога; дымка тёплая (не белая) и легче,
@@ -376,20 +376,20 @@ html.lite .st-page .plan-main:hover{transform:none}
    Слои статичные, без смешивания и анимации (прокрутка не тяжелеет); на телефоне — лёгкие варианты -m. */
 .st-page .plan-card{background:
   linear-gradient(rgba(252,248,236,.52),rgba(252,248,236,.52)),
-  url(../assets/bg/silk-t.webp?v=cfc45963) 100% 0/80% auto no-repeat,
-  url(../assets/bg/cream-t.webp?v=cfc45963) 0 100%/72% auto no-repeat,
+  url(../assets/bg/silk-t.webp?v=d2a2f849) 100% 0/80% auto no-repeat,
+  url(../assets/bg/cream-t.webp?v=d2a2f849) 0 100%/72% auto no-repeat,
   linear-gradient(135deg,#fdfaf2 0%,#f7efdd 55%,#efe3c8 100%)}
 .st-page [data-plan-result]{position:relative;isolation:isolate}
 .st-page [data-plan-result]::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;width:100vw;margin-left:-50vw;top:-70px;bottom:-90px;
   background:radial-gradient(46% 60% at 8% 30%,rgba(255,226,166,.26),transparent 72%),radial-gradient(50% 62% at 94% 72%,rgba(236,214,166,.3),transparent 72%),
-    url(../assets/bg/smear-t.webp?v=cfc45963) 50% 20%/cover no-repeat;opacity:.9;
+    url(../assets/bg/smear-t.webp?v=d2a2f849) 50% 20%/cover no-repeat;opacity:.9;
   -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 88%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 12%,#000 88%,transparent 100%)}
 @media (max-width:700px){
   .st-page .plan-card{background:
     linear-gradient(rgba(252,248,236,.52),rgba(252,248,236,.52)),
-    url(../assets/bg/silk-m.webp?v=cfc45963) 100% 0/100% auto no-repeat,
-    url(../assets/bg/cream-m.webp?v=cfc45963) 0 100%/90% auto no-repeat,
+    url(../assets/bg/silk-m.webp?v=d2a2f849) 100% 0/100% auto no-repeat,
+    url(../assets/bg/cream-m.webp?v=d2a2f849) 0 100%/90% auto no-repeat,
     linear-gradient(135deg,#fdfaf2 0%,#f7efdd 55%,#efe3c8 100%)}
-  .st-page [data-plan-result]::before{background:radial-gradient(60% 40% at 10% 20%,rgba(255,226,166,.26),transparent 72%),url(../assets/bg/smear-m.webp?v=cfc45963) 50% 20%/cover no-repeat}
+  .st-page [data-plan-result]::before{background:radial-gradient(60% 40% at 10% 20%,rgba(255,226,166,.26),transparent 72%),url(../assets/bg/smear-m.webp?v=d2a2f849) 50% 20%/cover no-repeat}
 }
 @media print{.st-page [data-plan-result]::before{display:none}.st-page .plan-card{background:#fff}}
