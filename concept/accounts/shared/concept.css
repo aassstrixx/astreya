@@ -1,0 +1,61 @@
+/* ASTREYA · концепция «Экосистема клиентов» — общий стиль демонстрации и презентации.
+   ИЗОЛИРОВАНО: файл лежит в concept/accounts/ и не подключается ни к одной странице действующего сайта.
+   Палитра и шрифты — те же, что у сайта (молочный/травертин, тёмно-синий #0b1a33/#101f37, латунь #b08e4e; Playfair Display + Manrope);
+   шрифты и текстуры читаются из assets/ сайта только на чтение. Все данные в демонстрации — тестовые. */
+
+@font-face{font-family:'Manrope';font-style:normal;font-weight:400 700;font-display:swap;src:url(../../../assets/fonts/manrope-cyrillic-e58feb.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:400 700;font-display:swap;src:url(../../../assets/fonts/manrope-latin-938c6e.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:400 700;font-display:swap;src:url(../../../assets/fonts/manrope-latin-ext-6d36d5.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Playfair Display';font-style:normal;font-weight:500 600;font-display:swap;src:url(../../../assets/fonts/playfair-display-cyrillic-66a1a9.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-style:normal;font-weight:500 600;font-display:swap;src:url(../../../assets/fonts/playfair-display-latin-ef05b3.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Playfair Display';font-style:italic;font-weight:400 500;font-display:swap;src:url(../../../assets/fonts/playfair-display-italic-cyrillic-de347c.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+
+:root{
+  --navy:#0b1a33;--navy2:#132a4f;--ink:#16223e;--mut:#5f574a;--mut2:#7b7160;
+  --cream:#f6f1e5;--cream2:#efe5d0;--paper:#fffdf8;--milk:#f5f2ec;
+  --gold:#b08e4e;--gold2:#8a6c33;--goldl:#e0c88c;--line:rgba(120,84,40,.2);--line2:rgba(120,84,40,.12);
+  --ok:#2f7a55;--okbg:#e4f1e8;--warn:#a8741a;--warnbg:#f8ecd2;--bad:#a23b3b;--badbg:#f6e1df;--info:#2d5c9a;--infobg:#e2ebf7;
+  --serif:'Playfair Display','Fraunces',Georgia,serif;--sans:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --ease:cubic-bezier(.22,.7,.2,1);--r:14px;--rl:22px;--pill:999px;
+  --sh:0 1px 2px rgba(86,60,30,.1),0 14px 28px -18px rgba(86,60,30,.5);--shh:0 2px 4px rgba(86,60,30,.12),0 28px 40px -22px rgba(86,60,30,.6);
+  --trav:url(../../../assets/showroom/pg-travertine.webp)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:400 15px/1.55 var(--sans);color:var(--ink);background:var(--cream);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;font-family:var(--serif);font-weight:500;letter-spacing:-.012em;color:var(--ink);text-wrap:balance}
+p{margin:0}a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+img{max-width:100%;display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.eyebrow{display:inline-flex;align-items:center;gap:12px;font:700 11px/1 var(--sans);letter-spacing:.26em;text-transform:uppercase;color:var(--gold2)}
+.eyebrow::before{content:"";width:30px;height:1px;background:currentColor;opacity:.6}
+.mut{color:var(--mut)}.small{font-size:12.5px}.tiny{font-size:11px}
+/* кнопки */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;padding:12px 22px;border-radius:var(--pill);border:1px solid var(--navy);background:var(--navy);color:#fff;font:600 14px/1 var(--sans);text-decoration:none;transition:background .35s,color .35s,border-color .35s,transform .45s var(--ease),box-shadow .45s var(--ease)}
+.btn:hover{background:#17306a;border-color:#17306a;transform:translateY(-1px)}
+.btn.ghost{background:rgba(255,252,244,.6);color:var(--ink);border-color:rgba(22,34,62,.4)}
+.btn.ghost:hover{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.gold{background:linear-gradient(135deg,#d7b772,#b08e4e);border-color:#b08e4e;color:#241a08}
+.btn.gold:hover{filter:brightness(1.06);background:linear-gradient(135deg,#dcbf7e,#b9964f)}
+.btn.sm{padding:8px 15px;font-size:12.5px}.btn:disabled{opacity:.45;pointer-events:none}
+.btn svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* карточки и плиты */
+.card{position:relative;border:1px solid var(--line);border-radius:var(--rl);background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,0) 58%,rgba(120,84,40,.05)),#faf5e8;box-shadow:inset 0 1px 0 #fff,var(--sh)}
+.card.pad{padding:22px 24px}
+.plate{border-radius:var(--rl);border:1px solid var(--line);background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(255,255,255,0) 55%,rgba(120,84,40,.06)),linear-gradient(rgba(240,230,208,.55),rgba(240,230,208,.55)),var(--trav) 0 0/320px,#efe5cf;box-shadow:inset 0 1px 0 #fff,var(--sh)}
+.dark{background:linear-gradient(160deg,#16294f,#0b1a33);color:#f3ecdc;border-radius:var(--rl);box-shadow:0 30px 50px -30px rgba(11,26,51,.8)}
+.dark h2,.dark h3,.dark h4{color:#f6efdd}.dark .mut{color:rgba(243,236,220,.7)}
+/* бейджи */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--pill);font:700 10.5px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;background:rgba(120,84,40,.1);color:var(--gold2)}
+.badge.ok{background:var(--okbg);color:var(--ok)}.badge.warn{background:var(--warnbg);color:var(--warn)}.badge.bad{background:var(--badbg);color:var(--bad)}.badge.info{background:var(--infobg);color:var(--info)}.badge.navy{background:var(--navy);color:#e9d9ae}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+/* таблицы */
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+.t th{padding:10px 14px;text-align:left;font:700 10.5px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mut2);border-bottom:1px solid var(--line)}
+.t td{padding:12px 14px;border-bottom:1px solid var(--line2);vertical-align:top}
+.t tr:last-child td{border-bottom:0}
+.t .r{text-align:right}.t .c{text-align:center}
+/* фон-текстуры (мягкие края; слои отдельные — без «ступеней») */
+.tx{position:absolute;left:0;right:0;pointer-events:none;background-size:100% 100%;background-repeat:no-repeat;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(180deg,transparent,#000 34%,#000 66%,transparent)}
+.tx.silk{background-image:url(../../../assets/bg/silk-t.webp);opacity:.6}.tx.cream{background-image:url(../../../assets/bg/cream-t.webp);opacity:.55}.tx.smear{background-image:url(../../../assets/bg/smear-t.webp);opacity:.5}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}

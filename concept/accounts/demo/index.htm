@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Астрея · Экосистема клиентов — демонстрация концепции</title>
+<meta name="description" content="Изолированная демонстрация концепции личных кабинетов: клиент, косметолог, клиника. Все данные тестовые; действующий сайт не затрагивается.">
+<link rel="stylesheet" href="../shared/concept.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<div class="ribbon">Концепция · демонстрационные данные · цены условные · действующий сайт не затронут</div>
+<header class="hd"><div class="wrap hd-in">
+  <a class="logo" href="#/">Астрея<small>Аккаунт · концепция</small></a>
+  <nav class="hd-nav" aria-label="Разделы демонстрации"><a href="#/">Выбор категории</a><a href="#/prices">Цены: 4 состояния</a><a href="#/stella">Stella</a><a href="#/admin/queue">Админ-проверка</a></nav>
+  <div class="pers"><span>Смотреть как</span><div class="pers-b" role="group" aria-label="Роль для просмотра"><button data-who-btn="guest">Гость</button><button data-who-btn="client">Клиент</button><button data-who-btn="pro">Косметолог</button><button data-who-btn="clinic">Клиника</button><button data-who-btn="admin">Админ</button></div></div>
+</div></header>
+<main id="view"></main>
+<aside id="drawer" aria-label="Stella"></aside>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="../shared/model.js"></script>
+<script src="core.js"></script>
+<script src="views-auth.js"></script>
+<script src="views-cab.js"></script>
+<script src="views-misc.js"></script>
+<script>
+  if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed');
+  D.boot();
+</script>
+</body>
+</html>
