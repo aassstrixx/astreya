@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 RAW = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('HP_RAW', '/tmp/hero_raw/side.png')
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'assets', 'partners')
 TMP = tempfile.mkdtemp(prefix='hero_post_')
+W = int(os.environ.get('HP_W', 2400)); F = W / 1800.0; H = round(W * 9 / 16)    # ширина итогового кадра ПК (рендер hero_scene.py HS_W=2400); телефон — вырезка 120..1020 (в долях кадра 1800)
 
 
 def finish_side():
@@ -18,9 +19,11 @@ def finish_side():
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'showroom-assets', 'atrium'))
     import finish
     rawdir = os.path.join(TMP, 'raw'); os.makedirs(rawdir); shutil.copy(RAW, os.path.join(rawdir, 'side.png'))
+    finish.TARGETS['side'] = [('atrium-side.webp', W)]                       # без уменьшения до 1800
+    finish.save_fit = lambda im, dst, limit=0: im.save(dst[:-5] + '.png', 'PNG')   # промежуточный кадр без потерь: webp сжимался бы дважды
     finish.RAW = rawdir; finish.OUT = os.path.join(TMP, 'company'); finish.TMP = os.path.join(TMP, 'fin')
     sys.argv = ['finish.py', 'side']; finish.main()
-    return os.path.join(finish.OUT, 'atrium-side.webp')
+    return os.path.join(finish.OUT, 'atrium-side.png')
 
 
 def lab_stats(path):
@@ -28,7 +31,7 @@ def lab_stats(path):
     x = cv2.cvtColor(im, cv2.COLOR_BGR2LAB).astype(np.float32).reshape(-1, 3); return x.mean(0), x.std(0)
 
 
-def grade(src, dst, tm, ts, crop=None, quality=88, cap=230):
+def grade(src, dst, tm, ts, crop=None, quality=90, cap=560):
     """цвет зала «Обучения»: средняя яркость и тон совпадают, мягкий сброс пересветов, лёгкая резкость (как в grade_hero.py)"""
     bgr = cv2.imread(src)
     if crop: x0, y0, x1, y1 = crop; bgr = bgr[y0:y1, x0:x1]
@@ -41,9 +44,9 @@ def grade(src, dst, tm, ts, crop=None, quality=88, cap=230):
     out = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32) / 255.0
     knee = 0.93; out = np.where(out > knee, knee + (out - knee) * 0.5, out)
     out = (np.clip(out, 0, 1) * 255 + .5).astype(np.uint8)
-    blur = cv2.GaussianBlur(out, (0, 0), 1.1); out = cv2.addWeighted(out, 1.55, blur, -0.55, 0)
+    blur = cv2.GaussianBlur(out, (0, 0), 1.1 * F); out = cv2.addWeighted(out, 1.55, blur, -0.55, 0)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    for q in (quality, 84, 80, 76):
+    for q in (quality, 86, 82, 78, 74):
         cv2.imwrite(dst, out, [cv2.IMWRITE_WEBP_QUALITY, q])
         if os.path.getsize(dst) <= cap * 1024: break
     print(os.path.basename(dst), out.shape[1], out.shape[0], 'q%d' % q, os.path.getsize(dst) // 1024, 'КБ')
@@ -52,7 +55,7 @@ def grade(src, dst, tm, ts, crop=None, quality=88, cap=230):
 def main():
     side = finish_side(); tm, ts = lab_stats(os.path.join(ROOT, 'assets', 'academy', 'hall.webp'))
     grade(side, os.path.join(OUT, 'hero.webp'), tm, ts)
-    grade(side, os.path.join(OUT, 'hero-m.webp'), tm, ts, crop=(120, 0, 1020, 1012), cap=140)
+    grade(side, os.path.join(OUT, 'hero-m.webp'), tm, ts, crop=(round(120 * F), 0, round(1020 * F), H), cap=300)
     shutil.rmtree(TMP, ignore_errors=True)
 
 
