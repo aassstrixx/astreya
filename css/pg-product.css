@@ -204,6 +204,7 @@ html.pg-top body[data-page="product"] .hdr,html.pg-top body[data-page="brand"] .
 
 /* запрос: тёмно-синяя плита справа от документов; «что будет после запроса» (js/sales-pages.js) — рядом */
 .pdp-side{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(14px,1.6vw,22px);align-items:stretch}
+.pdp-passport .pdp-side{margin-top:clamp(22px,2.6vw,40px)}          /* синяя и белая плашки запроса не должны слипаться с панелью вкладок над ними */
 .pdp-side .p-req{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0;padding:clamp(24px,2.3vw,34px);border-radius:var(--ax-r-l);background:linear-gradient(155deg,#16294b,#0b1a33 70%);border:1px solid rgba(255,255,255,.1);color:#f4efe4;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 46px -26px rgba(11,26,51,.7)}
 .pdp-side .p-req .eyebrow{color:rgba(244,239,228,.66)}
 .pdp-side .p-req h3{margin:0;font:500 clamp(22px,1.9vw,28px)/1.15 var(--serif);color:#fbf7ee}

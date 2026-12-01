@@ -159,6 +159,22 @@
     const yOfStop = v => { const b = readerBox(); return Math.round(b.top + b.total * tOfStop(clamp(v, 1, NS()))); };
     const stopOfSpread = v => pm() ? clamp(2 * v - 1, 1, 2 * (N - 1)) : v;                                        // разворот комнаты / оглавления → остановка (на телефоне — левая страница разворота)
     let Q = 1, stopNow = -1;
+    /* Телефон: пока листают журнал (он раскрыт и это не последняя страница), прокрутка ВНИЗ заблокирована — вертикальный свайп не уносит страницу к подвалу, журнал листают свайпом влево/вправо, «Далее/Назад» и оглавлением.
+       Вверх (назад к пролёту камеры) прокручивать можно всегда; на последней странице блокировка снимается — выйти из журнала вниз можно. Chrome и Android: css (.rd-lock → touch-action: pan-up — «вверх» здесь направление прокрутки страницы: разрешена только прокрутка вверх) вообще не отдаёт жест «палец вверх» странице,
+       никаких слушателей не нужно; Safari не знает значений pan-up/pan-down — ему на время блокировки ставится запасной обработчик touchmove; на любом браузере страхует «потолок» прокрутки (scroll ниже). */
+    const PAN_UP = !!(window.CSS && CSS.supports && CSS.supports('touch-action', 'pan-up'));
+    let lockOn = false, lkY = null, lkOk = false;
+    const downLocked = () => pm() && reader.classList.contains('rd-open') && Math.round(Q) < NS();
+    const lockMaxY = () => { const b = rbx(); return Math.round(b.top + b.total * RD.open) + 4; };
+    const lkStart = e => { lkY = null; lkOk = false; if (e.touches.length !== 1) return; const t = e.target; lkOk = !!(t && reader.contains(t) && !(t.closest && t.closest('.mp-chat-log, input, textarea, select'))); lkY = e.touches[0].clientY; };
+    const lkMove = e => { if (!lkOk || lkY === null || !downLocked()) return; if (e.touches[0].clientY - lkY < -2 && e.cancelable) e.preventDefault(); };
+    function syncLock() {
+      const want = downLocked(); if (want === lockOn) return; lockOn = want;
+      reader.classList.toggle('rd-lock', want);
+      if (PAN_UP) return;
+      if (want) { window.addEventListener('touchstart', lkStart, {passive: true}); window.addEventListener('touchmove', lkMove, {passive: false}); }
+      else { window.removeEventListener('touchstart', lkStart); window.removeEventListener('touchmove', lkMove); }
+    }
     function applyQ(v) {
       const M2 = 2 * (N - 1); v = clamp(v, 1, M2); Q = v;
       const j = Math.min(M2, Math.floor(v)), u = j >= M2 ? 0 : v - j;
@@ -168,7 +184,7 @@
       setP(pp); if (book) setVar(book, '--bx', pan.toFixed(3));
       const st = Math.round(v);
       if (st !== stopNow) {
-        stopNow = st; if (stEl) stEl.textContent = 'Страница ' + (st + 1) + ' из ' + (2 * N - 1);
+        stopNow = st; syncLock(); if (stEl) stEl.textContent = 'Страница ' + (st + 1) + ' из ' + (2 * N - 1);
         if (pvB) pvB.disabled = st <= 1; if (nxB) nxB.disabled = st >= M2; hm.box = null; trimEngines(readerT());
         if (entered && stillNow) setTimeout(pageIn, 60);
       }
@@ -356,6 +372,7 @@
       }
       paintReader();
       if (pm()) { const rdo = t >= RD.open - .004; if (rdo !== reader.classList.contains('rd-open')) reader.classList.toggle('rd-open', rdo); }          // журнал раскрыт: css не отдаёт вертикальные жесты по книге странице (touch-action)
+      syncLock();
       if (!pflat()) { const openNow = t >= RD.open - .001; if (openNow !== entered) { entered = openNow; if (entered) setTimeout(pageIn, 140); } }
       if (pflat()) { const target = ra > .94 ? Math.max(s, 1) : 0; if (target !== s && !(s > 0 && target > 0)) render(target, {noScroll: target === 0, instant: true}); return; }
       if (pm()) applyQ(Q); else setP(holdP !== null ? holdP : pOf(t));                                    // «На главную»: пока камера едет назад, журнал остаётся на развороте, где остановился читатель
@@ -505,6 +522,7 @@
       if (Math.abs(cq - v) > .03) toState(v);
     }
     on(window, 'scroll', onScroll, {passive: true}); on(window, 'resize', () => { fbox = null; onScroll(); }, {passive: true});
+    on(window, 'scroll', () => { if (lockOn) { const m = lockMaxY(); if (window.pageYOffset > m) window.scrollTo(0, m); } }, {passive: true});          // «потолок»: пока журнал листают, прокрутка не уходит ниже раскрытого журнала (запасной вариант к css и к обработчику Safari)
 
     /* ---------- события: клики, клавиатура, свайп ---------- */
     on(document, 'click', e => {

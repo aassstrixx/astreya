@@ -370,6 +370,29 @@ const t = (cond, name, info) => { if (cond) ok++; else bad.push(name + (info !==
     t(m3.stop === 3 && m3.s === 2 && m3.bx > .45 && m3.leftVis >= 330 && new RegExp('Страница 4 из ' + (ROOMS.length * 2 + 5)).test(m3.label), 'телефон: следующая «Далее» переворачивает лист и показывает левую страницу следующего разворота', m3);
     await p.click('#mag .mag-pv'); await settle(p); await p.waitForTimeout(500);
     t((await st()).stop === 2, 'телефон: «Назад» возвращает на страницу назад');
+
+    { /* телефон: пока журнал листают, прокрутка ВНИЗ заблокирована (настоящие касания Chrome через CDP); вверх — можно; на последней странице блокировка снята; горизонтальный свайп листает */
+      const cdp = await p._ctx.newCDPSession(p);
+      const swipe = async (dx, dy) => { const pt = (type, x, yy) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y: yy, id: 1}]}); await pt('touchStart', 195, 420); for (let i = 1; i <= 14; i++) { await pt('touchMove', 195 + dx * i / 14, 420 + dy * i / 14); await p.waitForTimeout(16); } await pt('touchEnd', 195, 420); await p.waitForTimeout(900); };   // dy < 0 — палец вверх (страница едет вниз); dx < 0 — палец влево; настоящие касания Chrome (synthesizeScrollGesture в этой среде не прокручивает)
+      const y = () => p.evaluate(() => Math.round(scrollY)), locked = () => p.evaluate(() => document.getElementById('house-reader').classList.contains('rd-lock'));
+      await p.evaluate(() => window.Astreya.house.openMagazine(1)); await settle(p); await p.waitForTimeout(500);
+      const y0 = await y();
+      t(await locked(), 'телефон: журнал раскрыт и не на последней странице — прокрутка вниз заблокирована (класс rd-lock)');
+      await swipe(0, -380);
+      const y1 = await y();
+      t(y1 <= y0 + 6, 'телефон: вертикальный свайп «палец вверх» не прокручивает страницу вниз, пока журнал листают', {y0, y1});
+      const sA = (await rs(p)).stop; await swipe(-230, 0);
+      t((await rs(p)).stop === sA + 1, 'телефон: горизонтальный свайп влево по-прежнему листает страницу вперёд', {from: sA, to: (await rs(p)).stop});
+      await p.evaluate(() => { const nx = document.querySelector('#mag .mag-nx'); let n = 0; const go = () => { if (nx.disabled || n++ > 80) return; nx.click(); setTimeout(go, 70); }; go(); }); await settle(p, 20000); await p.waitForTimeout(1200);
+      const last = await rs(p); const yl = await y();
+      t(!(await locked()) && await p.evaluate(() => document.querySelector('#mag .mag-nx').disabled), 'телефон: на последней странице блокировка снята', {stop: last.stop});
+      await swipe(0, -380);
+      const yl2 = await y();
+      t(yl2 > yl + 40, 'телефон: на последней странице свайп «палец вверх» прокручивает страницу вниз (выход из журнала)', {yl, yl2});
+      await swipe(0, 620);
+      t((await y()) < yl2 - 60, 'телефон: «палец вниз» прокручивает страницу вверх (назад)', {yl2, y: await y()});
+      await cdp.detach();
+    }
     /* страницы на телефоне прокруткой не листаются (просьба заказчика): прокрутка за пролётом страницу не меняет, листают свайп, «Далее/Назад», оглавление */
     const o2 = await box(p); const stBefore = (await st()).stop;
     const keep = [];
@@ -508,8 +531,8 @@ const t = (cond, name, info) => { if (cond) ok++; else bad.push(name + (info !==
       const st0 = await q.evaluate(() => window.Astreya.house.readerState().stop); await drag(cx + 100, cy, cx - 100, cy + 6); await q.waitForTimeout(1400); const st1 = await q.evaluate(() => window.Astreya.house.readerState().stop);
       const tag = W + '×' + Hh;
       t(pre.fly.length >= 1 && pre.fly.every(v => v === 'visible') && pre.stage === 'hidden', 'телефон ' + tag + ': кадр пролёта виден под героем заранее (холст не включается в момент стыка), а сцена читалки скрыта', pre);
-      t(!pre.open && g.open && g.ta === 'pan-y', 'телефон ' + tag + ': пока камера летит, жесты по сцене прокручивают страницу; журнал раскрыт — по книге разрешён вертикальный жест (touch-action: pan-y), горизонтальный остаётся листанию', {pre, g: {open: g.open, ta: g.ta}});
-      t(y1 > g.y + 10 && y2 < y1 - 10, 'телефон ' + tag + ': вертикальный жест по раскрытому журналу прокручивает страницу: вверх пальцем — дальше (к подвалу), вниз — назад к пролёту', {y0: g.y, y1, y2});
+      t(!pre.open && g.open && g.ta === 'pan-up', 'телефон ' + tag + ': пока камера летит, жесты по сцене прокручивают страницу; журнал раскрыт (не последняя страница) — по книге разрешена только прокрутка вверх (touch-action: pan-up), прокрутка вниз заблокирована, горизонтальный жест остаётся листанию', {pre, g: {open: g.open, ta: g.ta}});
+      t(y1 <= g.y + 6 && y2 < y1 - 10, 'телефон ' + tag + ': вертикальный жест по раскрытому журналу: вверх пальцем — страница вниз НЕ прокручивается (заблокировано), вниз пальцем — назад к пролёту', {y0: g.y, y1, y2});
       t(stA === stB && stA === g.stop, 'телефон ' + tag + ': вертикальные жесты страницы журнала не листают', {stA, stB, g: g.stop});
       t(y3 > y2 + 10, 'телефон ' + tag + ': жест по полю над книгой тоже прокручивает страницу', {y2, y3});
       t(g.sideL !== 'book' && g.sideR !== 'book' && /inset/.test(g.clip), 'телефон ' + tag + ': видно окно одной страницы — по бокам (левый и правый край экрана) не торчат ни соседняя страница, ни нарисованный журнал', {sideL: g.sideL, sideR: g.sideR, clip: g.clip});
