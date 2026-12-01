@@ -184,6 +184,7 @@ function newsPage(ctx, C, P) {
       </div>
     </section>
     <div class="np-after" data-np-after>
+      <i class="np-tx np-tx-a" aria-hidden="true"></i><i class="np-tx np-tx-b" aria-hidden="true"></i><i class="np-tx np-tx-c" aria-hidden="true"></i>
     <section class="np-lib" id="np-library" aria-labelledby="np-lib-t">
       <div class="np-lib-in">
         <div class="np-sh"><div class="np-sh-t"><span class="np-eyebrow">${T('news.library.eyebrow')}</span><h2 id="np-lib-t">${T('news.library.title')}</h2>

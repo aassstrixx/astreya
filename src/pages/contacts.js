@@ -1,4 +1,4 @@
-/* «Контакты» — страница v3 («Приёмная в арке»): первый экран — фото приёмной в арочной раме со стеклянной карточкой адреса; дальше нумерованные разделы 01–04:
+/* «Контакты» — страница v3 («Приёмная в арке»): первый экран — фото приёмной в арочной раме со стеклянной карточкой адреса; дальше разделы с заголовками без номеров:
    способы связи строками (телефон, почта, мессенджеры, адрес) рядом с фото команды; настоящая карта России владельца (assets/company/ru-map.svg, та же, что на странице компании)
    крупным планом запада страны с метками городов и маршрутами из Москвы — выбор города на карте и в списке представительств работает вместе; форма «Написать нам» на тёмной плите
    с фото учебного центра; реквизиты — гравированной плитой. Все данные — из data/site.json (contacts, offices, requisites) и src/messengers.js; нет данных — прежнее «Уточняется».
@@ -66,13 +66,12 @@ module.exports = function contacts(ctx, C, P) {
         </ul>
         ${mapLinks({addr: c.address}, true)}
       </div>
-      <figure class="cp-how-ph"><img src="${u('assets/company/atrium-wide.webp')}" alt="" width="1800" height="1012" loading="lazy" decoding="async"></figure>
+      <figure class="cp-how-ph"><img src="${u('assets/showroom/pg-door.webp')}" alt="" width="2400" height="1600" loading="lazy" decoding="async"></figure>
     </div>`;
-  const no2 = i => String(i + 1).padStart(2, '0');
 
   return `<div class="cp" data-cp>
   <section class="cp-hero">
-    <div class="cp-scene" aria-hidden="true"><img src="${u('assets/utility/arches.webp')}" alt="" width="1920" height="1080" fetchpriority="high" decoding="async" data-par="-.05"><i class="cp-veil"></i></div>
+    <div class="cp-scene" aria-hidden="true"><picture><source media="(max-width:760px)" srcset="${u('assets/utility/salon.webp')}"><img src="${u('assets/utility/salon-wide.webp')}" alt="" width="2880" height="1620" fetchpriority="high" decoding="async" data-par="-.05"></picture><i class="cp-veil"></i></div>
     <div class="cp-in cp-hero-in">
       <header class="page-head cp-copy">
         <span class="cp-eyebrow">${T('contacts.hero.eyebrow')}</span>
@@ -84,12 +83,12 @@ module.exports = function contacts(ctx, C, P) {
   </section>
 
   <section class="cp-sec cp-topics" id="cp-topics"><div class="cp-in">
-    <header class="cp-head reveal"><span class="cp-num">${no2(0)}</span><div><span class="cp-eyebrow">${T('contacts.topics.eyebrow')}</span><h2>${T('contacts.topics.h2')}</h2></div></header>
+    <header class="cp-head reveal"><div><span class="cp-eyebrow">${T('contacts.topics.eyebrow')}</span><h2>${T('contacts.topics.h2')}</h2></div></header>
     <div class="cp-tiles">${topics.map(t => `<a class="cp-tile reveal" href="${t.h}" data-track="contacts_topic"><span class="cp-tic">${t.ic}</span><b>${t.t}</b><p>${t.p}</p><i class="cp-tgo">${I.arrow}</i></a>`).join('')}</div>
   </div></section>
 
   <section class="cp-sec cp-ways" id="cp-ways"><div class="cp-in">
-    <header class="cp-head reveal"><span class="cp-num">${no2(1)}</span><div><span class="cp-eyebrow">${T('contacts.ways.eyebrow')}</span><h2>${T('contacts.ways.h2')}</h2></div></header>
+    <header class="cp-head reveal"><div><span class="cp-eyebrow">${T('contacts.ways.eyebrow')}</span><h2>${T('contacts.ways.h2')}</h2></div></header>
     <div class="cp-ways-grid">
       ${team}
       <div class="contact-cards cp-keys cp-n${keys.length}"><h2 class="sr">${T('contacts.ways.eyebrow')}</h2>${keys.map((k, i) => `<article class="ccard cp-key${k.link ? ' is-link' : ''} reveal"><i class="cp-kn">${no(i)}</i><span class="cp-kic">${k.ic}</span><h3>${k.t}</h3><p class="cv">${k.v}</p><p class="cp-ks">${k.s}</p></article>`).join('')}</div>
@@ -97,7 +96,7 @@ module.exports = function contacts(ctx, C, P) {
   </div></section>
 
   <section class="cp-sec cp-map" id="offices"><div class="cp-in">
-    <header class="cp-head reveal"><span class="cp-num">${no2(2)}</span><div><span class="cp-eyebrow">${T('contacts.map.eyebrow')}</span><h2>${T('contacts.map.h2')}</h2></div></header>
+    <header class="cp-head reveal"><div><span class="cp-eyebrow">${T('contacts.map.eyebrow')}</span><h2>${T('contacts.map.h2')}</h2></div></header>
     <div class="cp-atlas">
       <div class="cp-offices" data-cp-offices>${offs.map((o, i) => `<article class="cp-office reveal" id="office-${slug(o.city)}" data-city="${esc(o.city)}">
         <h3 class="cp-oh"><button class="cp-ob-t" type="button" aria-expanded="true" aria-controls="ob-${slug(o.city)}"><i>${no(i)}</i><b>${esc(o.city)}</b><span>${esc(o.role)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
@@ -126,7 +125,7 @@ module.exports = function contacts(ctx, C, P) {
 
   <section class="cp-sec cp-write" id="cp-write"><div class="cp-in cp-write-in">
     <div class="cp-wr-copy reveal">
-      <header class="cp-head cp-head-l"><span class="cp-num">${no2(3)}</span><div><span class="cp-eyebrow">${T('contacts.write.eyebrow')}</span><h2>${T('contacts.write.h2')}</h2></div></header>
+      <header class="cp-head cp-head-l"><div><span class="cp-eyebrow">${T('contacts.write.eyebrow')}</span><h2>${T('contacts.write.h2')}</h2></div></header>
       <p>${T('contacts.write.lead')}</p>
       <p class="cp-fast">${T('contacts.write.fast')}</p>
       <ul class="cp-chips"><li>${T('contacts.write.chip1')}</li><li>${T('contacts.write.chip2')}</li><li>${T('contacts.write.chip3')}</li></ul>
@@ -140,7 +139,7 @@ module.exports = function contacts(ctx, C, P) {
   </div></section>
 
   <section class="cp-sec cp-req" id="cp-req"><div class="cp-in">
-    <header class="cp-head reveal"><span class="cp-num">${no2(4)}</span><div><span class="cp-eyebrow">${T('contacts.req.eyebrow')}</span><h2>${T('contacts.req.h2')}</h2></div></header>
+    <header class="cp-head reveal"><div><span class="cp-eyebrow">${T('contacts.req.eyebrow')}</span><h2>${T('contacts.req.h2')}</h2></div></header>
     <dl class="cp-ledger reveal">
       <div><dt>${T('contacts.req.name')}</dt><dd>${esc(rq.legalName)}</dd></div>
       <div><dt>${T('contacts.req.inn')}</dt><dd>${rq.inn ? esc(rq.inn) : tbd}</dd></div>
