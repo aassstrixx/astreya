@@ -46,7 +46,7 @@ module.exports = function partners(ctx, C, P) {
   return `<div class="pp" data-pp>
   <section class="pp-hero" id="top">
     <div class="pp-scene" aria-hidden="true">
-      <picture><source media="(max-width:760px)" srcset="${u('assets/partners/hero-m.webp')}"><img src="${u('assets/partners/hero.webp')}" alt="" width="1800" height="1012" fetchpriority="high" decoding="async" draggable="false"></picture>
+      <picture><source media="(max-width:760px)" srcset="${u('assets/partners/hero-m.webp')}"><img src="${u('assets/partners/hero.webp')}" alt="" width="2400" height="1350" fetchpriority="high" decoding="async" draggable="false"></picture>
     </div>
     <div class="pp-in pp-hero-in">
       <div class="pp-copy">
