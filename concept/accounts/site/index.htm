@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Астрея · Прототип: вход и ценники на действующем сайте</title>
+<meta name="description" content="Действующий сайт Астреи с наложенным прототипом: иконка входа, цены в каталоге по категориям и Stella-помощник. Тестовые данные; файлы сайта не изменены.">
+<link rel="stylesheet" href="../shared/concept.css">
+<link rel="stylesheet" href="host.css">
+</head>
+<body>
+<header class="tb">
+  <div class="ttl">Прототип на действующем сайте · тестовые данные</div>
+  <div class="grp" role="group" aria-label="Кем смотреть сайт"><span class="lb">Смотреть как</span>
+    <button data-who="guest">Гость</button><button data-who="client">Клиент</button><button data-who="pro_pending">Косметолог · на проверке</button><button data-who="pro">Косметолог ✓</button><button data-who="clinic">Клиника ✓</button></div>
+  <div class="grp" role="group" aria-label="Страница сайта"><span class="lb">Страница</span>
+    <button data-go="catalog.html">Каталог</button><button data-go="products/dermatime-elastense.html">Товар</button><button data-go="index.html">Главная</button></div>
+  <div class="grp"><label title="Розница на сайте сегодня не публикуется. Переключите, чтобы увидеть вариант «цена по запросу»"><input type="checkbox" id="gp" checked> Розница видна гостю</label>
+    <button id="dev" title="Мобильный вид">Телефон</button></div>
+  <div class="sp"></div>
+  <button id="why" class="gold">Почему такой вариант</button><button id="reset">Сбросить</button>
+</header>
+<div class="stage"><iframe id="site" src="../../../catalog.html" title="Действующий сайт Астреи (без изменений)"></iframe></div>
+
+<div id="modal" class="modal" aria-hidden="true"><div class="m-box" role="dialog" aria-label="Окно сценария"><div class="m-bar"><div><b id="mt">Сценарий</b><br><small>Демонстрация · тестовые данные · ничего не отправляется</small></div><button class="x" id="mx" aria-label="Закрыть">×</button></div><iframe id="mf" title="Демонстрация сценария"></iframe></div></div>
+
+<div id="whym" class="modal why" aria-hidden="true"><div class="m-box" role="dialog" aria-label="Почему выбран такой вариант"><div class="m-bar"><div><b>Почему такой вариант</b><br><small>Анализ вариантов входа и ценников · полный текст: docs/05-ENTRY-AND-PRICE-TAGS.md</small></div><button class="x" id="whyx" aria-label="Закрыть">×</button></div>
+  <div class="wb">
+    <div><h2>Вход: иконка в шапке + контекстная полоса над каталогом</h2><p class="mut">Оценка 1–5 (5 — лучше). Прототип реализует вариант C.</p></div>
+    <table class="t"><thead><tr><th>Вариант входа</th><th>Заметность</th><th>Ненавязчивость</th><th>Вписывается в сайт</th><th>Мобильный</th><th>Риск для продаж</th><th>Итог</th></tr></thead><tbody>
+      <tr><td>A · только иконка в шапке</td><td>2</td><td>5</td><td>5</td><td>5</td><td>5</td><td>22</td></tr>
+      <tr><td>B · кнопка «Войти» в шапке</td><td>4</td><td>3</td><td>2</td><td>2</td><td>4</td><td>15</td></tr>
+      <tr class="pick"><td><b>C · иконка + полоса над каталогом + замок на цене</b></td><td>4</td><td>4</td><td>5</td><td>4</td><td>5</td><td><b>22 + контекст</b></td></tr>
+      <tr><td>D · окно при заходе / «стена»</td><td>5</td><td>1</td><td>1</td><td>2</td><td>1</td><td>10</td></tr>
+      <tr><td>E · вход только в подвале или через Стеллу</td><td>1</td><td>5</td><td>4</td><td>3</td><td>5</td><td>18</td></tr></tbody></table>
+    <p class="small mut">Вариант A проще всего, но его никто не видит. C показывает предложение в момент, когда пользователь смотрит на цену, — и не блокирует каталог: запрос информации работает без аккаунта.</p>
+    <div class="two"><div><h3>Ценник: в блоке описания, над кнопками</h3><table class="t"><tbody>
+      <tr class="pick"><td><b>В карточке между описанием и кнопками</b></td><td>читается при обычном скане, не спорит с «Новинка» и рендером</td></tr>
+      <tr><td>Бейдж на изображении</td><td>портит рендер упаковки, конфликт с «Новинка»</td></tr>
+      <tr><td>Только при наведении</td><td>не работает на телефоне</td></tr>
+      <tr><td>Отдельная таблица прайса</td><td>меняет концепцию каталога</td></tr>
+      <tr><td>«Цена по запросу» всем</td><td>безопасно для канала, но прячет ценность; доступно переключателем «Розница видна гостю»</td></tr></tbody></table></div>
+    <div><h3>Stella встроена в сам сценарий</h3><ul>
+      <li>В полосе и во всплывающем окне — кнопка «Спросить Стеллу»; она открывает настоящий чат сайта.</li>
+      <li>Чат понимает вход, цены, документы и статус заявки; ответы зависят от категории пользователя.</li>
+      <li>В ответах — кнопки действий: «Создать аккаунт», «Статус заявки», «Показать мои цены».</li>
+      <li>«Сколько стоит Elastense?» — Stella называет цену вашего уровня и показывает карточку.</li>
+      <li>Цены не выдумываются: до подтверждения статуса — только розница.</li></ul></div></div>
+    <p class="small mut">Тестовые цены условные и посчитаны по модели B (профессиональный −15 %, клиника −20 %, ступени за объём 5 / 10 / 15 % — как сейчас на странице «Партнёрам»). Действующий сайт в этом окне показан без изменений: прототип накладывается поверх скриптом.</p>
+  </div></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="../shared/model.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

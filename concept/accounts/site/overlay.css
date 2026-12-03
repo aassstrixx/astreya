@@ -1,0 +1,85 @@
+/* ASTREYA · прототип «Вход и ценники на действующем сайте» — слой, который накладывается на страницы сайта внутри iframe прототипа.
+   Файл сайта не меняется: стили подключаются к документу в iframe скриптом proto.js и используют переменные самого сайта (--navy, --milk, --line, --serif …). */
+
+/* ---------- иконка входа в шапке ---------- */
+.cn-acc{position:relative}
+.cn-acc .ic{width:20px;height:20px}
+.cn-acc.is-guest::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#b08e4e;box-shadow:0 0 0 2px var(--milk,#f5f2ec)}
+.cn-acc.is-in{background:var(--navy,#0b1a33);border-color:var(--navy,#0b1a33);color:var(--milk,#f5f2ec);font:600 15px/1 var(--serif,Georgia,serif)}
+.cn-acc .cn-st{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;border:2px solid var(--milk,#f5f2ec);background:#2f7a55}
+.cn-acc .cn-st.w{background:#d9a441}
+.hdr .cn-acc[aria-expanded="true"]{background:var(--navy,#0b1a33);border-color:var(--navy,#0b1a33);color:var(--milk,#f5f2ec)}
+
+/* ---------- всплывающее окно входа ---------- */
+#cn-pop{position:fixed;z-index:2400;width:min(372px,calc(100vw - 24px));padding:18px;border-radius:22px;border:1px solid var(--line,rgba(11,26,51,.16));background:var(--milk-2,#faf8f4);color:var(--navy,#0b1a33);box-shadow:0 2px 4px rgba(11,26,51,.06),0 30px 56px -22px rgba(11,26,51,.42);opacity:0;transform:translateY(-8px) scale(.985);transform-origin:100% 0;pointer-events:none;transition:opacity .28s ease,transform .38s cubic-bezier(.22,.8,.2,1)}
+#cn-pop.on{opacity:1;transform:none;pointer-events:auto}
+#cn-pop h3{margin:0 0 4px;font:500 21px/1.15 var(--serif,Georgia,serif);letter-spacing:-.01em}
+#cn-pop .cn-sub{margin:0 0 12px;font:400 13px/1.45 var(--sans,system-ui,sans-serif);color:var(--muted,#56647d)}
+.cn-row{display:flex;gap:12px;align-items:center;width:100%;padding:11px 12px;margin:0 0 6px;border:1px solid var(--line-soft,rgba(11,26,51,.09));border-radius:14px;background:#fff;text-align:left;color:inherit;font:inherit;cursor:pointer;transition:border-color .25s,background-color .25s,transform .35s cubic-bezier(.22,.8,.2,1)}
+.cn-row:hover{border-color:var(--navy,#0b1a33);transform:translateX(2px)}
+.cn-row .cn-ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(176,142,78,.14);color:#8a6c33}
+.cn-row .cn-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cn-row b{display:block;font:600 14px/1.2 var(--sans,system-ui,sans-serif)}
+.cn-row small{display:block;margin-top:2px;font:400 12px/1.35 var(--sans,system-ui,sans-serif);color:var(--muted,#56647d)}
+.cn-row .cn-go{margin-left:auto;font-style:normal;opacity:.5}
+.cn-pop-sep{display:flex;align-items:center;gap:10px;margin:12px 0 8px;font:700 10px/1 var(--sans,system-ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:#8a6c33}
+.cn-pop-sep::after{content:"";flex:1;height:1px;background:var(--line-soft,rgba(11,26,51,.09))}
+.cn-chips{display:flex;gap:6px;flex-wrap:wrap}
+.cn-chip{padding:7px 12px;border-radius:99px;border:1px solid var(--line,rgba(11,26,51,.16));background:transparent;color:inherit;font:600 12px/1 var(--sans,system-ui,sans-serif);cursor:pointer;transition:background-color .25s,color .25s,border-color .25s}
+.cn-chip:hover{background:var(--navy,#0b1a33);border-color:var(--navy,#0b1a33);color:var(--milk,#f5f2ec)}
+.cn-stella{display:flex;gap:10px;align-items:center;width:100%;margin-top:12px;padding:10px 12px;border-radius:14px;border:1px dashed rgba(176,142,78,.7);background:rgba(176,142,78,.08);color:inherit;font:600 13px/1.3 var(--sans,system-ui,sans-serif);text-align:left;cursor:pointer;transition:background-color .25s}
+.cn-stella:hover{background:rgba(176,142,78,.18)}
+.cn-stella svg{flex:none;width:22px;height:22px;fill:none;stroke:#8a6c33;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cn-me{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.cn-av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--navy,#0b1a33);color:#e9d9ae;font:500 20px/1 var(--serif,Georgia,serif)}
+.cn-me b{display:block;font:500 18px/1.2 var(--serif,Georgia,serif)}
+.cn-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;margin-top:4px;border-radius:99px;font:700 10px/1.3 var(--sans,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase;background:#e4f1e8;color:#2f7a55}
+.cn-badge.w{background:#f8ecd2;color:#a8741a}
+.cn-lvl{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(176,142,78,.1);font:400 12.5px/1.45 var(--sans,system-ui,sans-serif)}
+.cn-lvl b{font-weight:700}
+
+/* ---------- ценник на карточке и на странице товара ---------- */
+.cn-price{display:grid;gap:3px;margin:12px 0 2px}
+.cn-price .cn-l{font:700 10px/1 var(--sans,system-ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:#8a6c33}
+.cn-price .cn-r{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.cn-price b{font:500 24px/1.1 var(--serif,Georgia,serif);letter-spacing:-.01em;color:var(--navy,#0b1a33)}
+.cn-price b.ask{font-size:18px;color:var(--muted,#56647d)}
+.cn-price s{font:400 13px/1 var(--sans,system-ui,sans-serif);color:var(--muted,#56647d);opacity:.8}
+.cn-price .cn-save{font:700 11.5px/1.3 var(--sans,system-ui,sans-serif);color:#2f7a55}
+.cn-price .cn-note{display:inline-flex;align-items:center;gap:6px;width:fit-content;max-width:100%;padding:0;border:0;background:none;color:var(--muted,#56647d);font:500 12px/1.35 var(--sans,system-ui,sans-serif);text-align:left;cursor:pointer}
+.cn-price .cn-note svg{flex:none;width:13px;height:13px;fill:none;stroke:#8a6c33;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button.cn-note:hover{color:var(--navy,#0b1a33);text-decoration:underline;text-underline-offset:3px}
+.cn-price.pro .cn-l,.cn-price.clinic .cn-l{color:#2f7a55}
+.cn-price.pend .cn-note{color:#a8741a}
+.cn-demo{margin-left:auto;font:700 8px/1 var(--sans,system-ui,sans-serif);letter-spacing:.2em;color:rgba(138,108,51,.55)}
+.pcard .cn-price{margin-top:8px}
+.dt-plaque .cn-price{margin:16px 0 4px}.dt-plaque .cn-price b{font-size:34px}
+
+/* ---------- полоса над каталогом ---------- */
+.cn-strip{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 18px;padding:14px 18px;border-radius:18px;border:1px solid var(--line,rgba(11,26,51,.16));border-left:4px solid #b08e4e;background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,0) 60%),var(--milk-2,#faf8f4);color:var(--navy,#0b1a33)}
+.cn-strip .cn-sic{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(176,142,78,.16);color:#8a6c33}
+.cn-strip .cn-sic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cn-strip .cn-tx{flex:1 1 280px;min-width:0}
+.cn-strip b{display:block;font:600 15px/1.25 var(--sans,system-ui,sans-serif)}
+.cn-strip small{display:block;margin-top:2px;font:400 13px/1.4 var(--sans,system-ui,sans-serif);color:var(--muted,#56647d)}
+.cn-strip .cn-bt{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cn-strip .cn-x{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted,#56647d);cursor:pointer;display:grid;place-items:center}
+.cn-strip .cn-x:hover{background:rgba(11,26,51,.07)}
+.cn-strip .cn-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.cn-strip.ok{border-left-color:#2f7a55;background:#f1f6ef}.cn-strip.ok .cn-sic{background:#e4f1e8;color:#2f7a55}
+.cn-strip.w{border-left-color:#d9a441;background:#fbf4e3}.cn-strip.w .cn-sic{background:#f8ecd2;color:#a8741a}
+.cn-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:99px;border:1px solid var(--navy,#0b1a33);background:var(--navy,#0b1a33);color:var(--milk,#f5f2ec);font:600 13px/1 var(--sans,system-ui,sans-serif);cursor:pointer;transition:background-color .3s,color .3s}
+.cn-btn:hover{background:var(--blue-d,#1a2e52)}
+.cn-btn.g{background:transparent;color:var(--navy,#0b1a33);border-color:rgba(11,26,51,.4)}
+.cn-btn.g:hover{background:var(--navy,#0b1a33);color:var(--milk,#f5f2ec)}
+.cn-flash{animation:cnflash 1.6s ease}
+@keyframes cnflash{0%,100%{box-shadow:0 0 0 0 rgba(176,142,78,0)}25%{box-shadow:0 0 0 6px rgba(176,142,78,.45)}}
+@media (max-width:700px){#cn-pop{left:12px!important;right:12px!important;width:auto}.cn-strip{padding:12px 14px}.cn-strip .cn-bt{width:100%}.cn-price b{font-size:21px}}
+@media (prefers-reduced-motion:reduce){#cn-pop,.cn-row,.cn-flash{transition:none;animation:none}}
+
+/* компактный ценник в карточках экспозиции «Рекомендуем» */
+.cn-price.compact{margin:6px 0 4px;gap:2px}
+.cn-price.compact b{font-size:19px}.cn-price.compact .cn-l{font-size:9px}.cn-price.compact .cn-note{font-size:11px}.cn-price.compact .cn-save{font-size:10.5px}.cn-price.compact s{font-size:12px}
+.cn-strip{margin-top:18px}
+.cn-btn svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:700px){.cn-strip{position:relative;padding:14px 44px 14px 16px;gap:10px}.cn-strip .cn-sic{display:none}.cn-strip .cn-tx{flex:1 1 100%}.cn-strip .cn-x{position:absolute;top:8px;right:8px}}
