@@ -245,7 +245,8 @@
     S.actions['concept-status'] = () => H.status();
     S.actions['concept-prices'] = () => { try { S.actions['asst-close'] && S.actions['asst-close'](); } catch (e) { /* чат уже закрыт */ } H.prices(); };
   }
-  const resetStella = () => { try { const S = win.Astreya; if (S.stella.state().interacted && S.actions['asst-reset']) S.actions['asst-reset'](); } catch (e) { /* чата ещё нет */ } };
+  /* при смене категории чат начинается заново без служебного сообщения сайта «Диалог очищен» */
+  const resetStella = () => { try { const S = win.Astreya; if (S.stella.state().interacted && S.actions['asst-reset']) { const t = S.toast; S.toast = () => {}; try { S.actions['asst-reset'](); } finally { S.toast = t; } } } catch (e) { /* чата ещё нет */ } };
 
   /* ---------- подключение к странице сайта ---------- */
   function attach() {
