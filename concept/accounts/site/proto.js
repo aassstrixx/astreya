@@ -49,22 +49,27 @@
     clinic: {t: 'Клиника', s: 'Оптовый прайс, договор и персональный менеджер', ic: I.cli}
   };
 
-  /* ---------- ценник ---------- */
-  const priceBlock = (id, compact) => {
-    const p = PROD[id]; if (!p) return null; const k = per().kind, u = unit(p), pend = !!per().pending;
-    const lbl = (t, cls) => `<span class="cn-l">${t}</span>`;
-    let cls = '', html = '';
+  /* ---------- ценник ----------
+     mode: без значения — полный (список, страница товара, карточка и быстрый просмотр);
+           'compact' — 1–2 строки для карусели «Рекомендуем» (в карточке почти нет места);
+           'panel'   — подсказка при наведении на товар витрины (без дополнительных условий) */
+  const priceBlock = (id, mode) => {
+    const p = PROD[id]; if (!p) return null; const k = per().kind, u = unit(p), pend = !!per().pending, compact = mode === 'compact', full = !mode;
+    const head = t => compact ? '' : `<div class="cn-h"><span class="cn-l">${t}</span><span class="cn-demo">ДЕМО</span></div>`;
     const show = OPT.guestPrices || k === 'client' || approvedPro() || approvedClinic();
+    let cls = '', html = '';
     if (k === 'guest' || pend) {
-      const note = compact ? `<button class="cn-note z3" type="button" data-cn="${pend ? 'status' : 'acc'}" title="${pend ? 'Профессиональная цена — после проверки статуса' : 'Цены для специалистов и клиник — после входа'}">${pend ? I.clock + 'на проверке' : I.lock + 'профцена после входа'}</button>` : pend ? `<button class="cn-note z3" type="button" data-cn="status">${I.clock}Профессиональная цена — после проверки статуса</button>` : `<button class="cn-note z3" type="button" data-cn="acc">${I.lock}Цены для специалистов и клиник — после входа</button>`;
       cls = pend ? 'pend' : 'guest';
-      html = `${lbl(show ? 'Розница' : 'Цена')}<div class="cn-r">${show ? `<b>${rub(p.retail)}</b>` : '<b class="ask">по запросу</b>'}<span class="cn-demo">ДЕМО</span></div>${note}`;
+      const tip = pend ? 'Профессиональная цена — после проверки статуса' : 'Цены для специалистов и клиник — после входа';
+      const txt = compact ? (pend ? 'на проверке' : 'профцена после входа') : mode === 'panel' ? (pend ? 'профцена — после проверки' : 'профцена — после входа') : tip;
+      const note = `<button class="cn-note z3" type="button" data-cn="${pend ? 'status' : 'acc'}" title="${tip}">${pend ? I.clock : I.lock}${txt}</button>`;
+      html = `${head(show ? 'Розница' : 'Цена')}<div class="cn-r">${show ? `<b>${rub(p.retail)}</b>` : '<b class="ask">по запросу</b>'}</div>${note}`;
     } else if (k === 'client') {
-      cls = 'client'; html = `${lbl('Ваша цена')}<div class="cn-r"><b>${rub(p.retail)}</b><span class="cn-demo">ДЕМО</span></div>${compact ? '' : `<span class="cn-note">${I.star}+${Math.round(p.retail * .03)} баллов за заявку</span>`}`;
+      cls = 'client'; html = `${head('Ваша цена')}<div class="cn-r"><b>${rub(p.retail)}</b></div>${full ? `<span class="cn-note">${I.star}+${Math.round(p.retail * .03)} баллов за заявку</span>` : ''}`;
     } else if (k === 'pro') {
-      cls = 'pro'; html = `${lbl('Профессиональная цена')}<div class="cn-r"><b>${rub(u)}</b><s>${rub(p.retail)}</s><span class="cn-demo">ДЕМО</span></div><span class="cn-save">Экономия ${rub(p.retail - u)} · −${Math.round(MODEL.pro * 100)}%</span>${compact ? '' : `<span class="cn-note">${I.tag}Ступени за объём: от 50 тыс. ₽ — ещё −5 %</span>`}`;
+      cls = 'pro'; html = `${head('Профессиональная цена')}<div class="cn-r"><b>${rub(u)}</b><s>${rub(p.retail)}</s></div><span class="cn-save">${compact ? '−' + Math.round(MODEL.pro * 100) + ' % · экономия ' + rub(p.retail - u) : 'Экономия ' + rub(p.retail - u) + ' · −' + Math.round(MODEL.pro * 100) + ' %'}</span>${full ? `<span class="cn-note">${I.tag}Ступени за объём: от 50 тыс. ₽ — ещё −5 %</span>` : ''}`;
     } else {
-      cls = 'clinic'; html = `${lbl('Оптовая цена')}<div class="cn-r"><b>${rub(u)}</b><s>${rub(p.retail)}</s><span class="cn-demo">ДЕМО</span></div><span class="cn-save">Экономия ${rub(p.retail - u)} · −${Math.round(MODEL.clinic * 100)}%</span>${compact ? '' : `<span class="cn-note">${I.tag}Мин. заказ ${rub(MODEL.min.clinic)} · КП и договор — у менеджера</span>`}`;
+      cls = 'clinic'; html = `${head('Оптовая цена')}<div class="cn-r"><b>${rub(u)}</b><s>${rub(p.retail)}</s></div><span class="cn-save">${compact ? '−' + Math.round(MODEL.clinic * 100) + ' % · экономия ' + rub(p.retail - u) : 'Экономия ' + rub(p.retail - u) + ' · −' + Math.round(MODEL.clinic * 100) + ' %'}</span>${full ? `<span class="cn-note">${I.tag}Мин. заказ ${rub(MODEL.min.clinic)} · КП и договор — у менеджера</span>` : ''}`;
     }
     return {cls, html};
   };
@@ -94,16 +99,18 @@
       el.className = 'cn-price ' + pr.cls; el.innerHTML = pr.html;
     });
     doc.querySelectorAll('.shw-pc[data-id] .shw-pc-b').forEach(pb => {
-      const id = pb.closest('.shw-pc').getAttribute('data-id'), pr = priceBlock(id, true); if (!pr) return;
+      const id = pb.closest('.shw-pc').getAttribute('data-id'), pr = priceBlock(id, 'compact'); if (!pr) return;
       let el = pb.querySelector(':scope > .cn-price');
       if (!el) { el = doc.createElement('div'); pb.insertBefore(el, pb.querySelector('.shw-ask')); }
       el.className = 'cn-price compact ' + pr.cls; el.innerHTML = pr.html;
+      pb.closest('.shw-pc').classList.add('cn-has');
     });
     const pp = doc.querySelector('.p-page[data-product]');
     if (pp) {
       const id = pp.getAttribute('data-product'), pr = priceBlock(id), host = pp.querySelector('.dt-plaque .lead') || pp.querySelector('.p-info .lead');
       if (pr && host) { let el = pp.querySelector('.cn-price.big'); if (!el) { el = doc.createElement('div'); host.insertAdjacentElement('afterend', el); } el.className = 'cn-price big ' + pr.cls; el.innerHTML = pr.html; }
     }
+    observePanels(); decoratePanels();
     // 3) полоса над каталогом: сразу под первым экраном (внутри раскрывающегося списка она была бы скрыта)
     const rest = doc.querySelector('.shw-rest'); const old = doc.querySelector('.cn-strip');
     if (rest && doc.body.getAttribute('data-page') === 'catalog') {
@@ -112,6 +119,27 @@
       else if (!old || old.getAttribute('data-k') !== key) { if (old) old.remove(); const d = doc.createElement('div'); d.className = 'cn-strip ' + s.cls; d.setAttribute('data-k', key); d.innerHTML = s.html; rest.insertBefore(d, rest.firstChild); }
     } else if (old) old.remove();
     wire();
+  }
+  /* ---------- цены на товарах витрины: подсказка при наведении, карточка после нажатия, быстрый просмотр ---------- */
+  function putPrice(host, id, mode, place) {
+    const pr = priceBlock(id, mode); let el = host.querySelector('.cn-price[data-cn-m="' + (mode || 'full') + '"]');
+    if (!pr) { if (el) el.remove(); return; }
+    if (!el) { el = doc.createElement('div'); el.setAttribute('data-cn-m', mode || 'full'); place(el); }
+    el.className = 'cn-price ' + (mode || 'full') + ' ' + pr.cls; el.setAttribute('data-id', id); el.innerHTML = pr.html;
+  }
+  function decoratePanels() {
+    if (!doc || !doc.body) return;
+    const tip = doc.querySelector('.shw-tip');
+    if (tip && tip._id && tip.querySelector('.t-d')) putPrice(tip, tip._id, 'panel', el => tip.insertBefore(el, tip.querySelector('.t-tg')));
+    const card = doc.querySelector('.shw-card');
+    if (card && card._id && card.querySelector('.c-d')) putPrice(card, card._id, null, el => card.querySelector('.c-d').insertAdjacentElement('afterend', el));
+    const qv = doc.querySelector('.qv-info');
+    if (qv && qv.querySelector('.qv-d')) { const b = qv.querySelector('[data-id]'), id = b && b.getAttribute('data-id'); if (id) putPrice(qv, id, null, el => qv.querySelector('.qv-d').insertAdjacentElement('afterend', el)); }
+  }
+  function observePanels() {
+    if (!win.MutationObserver) return;
+    [doc.querySelector('.shw-tip'), doc.querySelector('.shw-card')].forEach(n => { if (n && !n.__cnObs) { n.__cnObs = true; new win.MutationObserver(decoratePanels).observe(n, {childList: true}); } });
+    if (!doc.__cnQv) { doc.__cnQv = true; new win.MutationObserver(ms => { if (ms.some(m => Array.prototype.some.call(m.addedNodes, n => n.nodeType === 1 && (n.matches('.qv-info') || n.querySelector('.qv-info'))))) decoratePanels(); }).observe(doc.body, {childList: true, subtree: true}); }
   }
   function stripHTML() {
     const p = per(), x = `<button class="cn-x" type="button" data-cn="strip-close" aria-label="Скрыть">${I.x}</button>`;

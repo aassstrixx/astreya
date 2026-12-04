@@ -46,9 +46,10 @@ const STX = [
  ['Десять рисков', 'risks', 'Самые чувствительные: утечка документов и конфликт канала с партнёрами.'],
  ['У каждого риска', 'mitig', 'У каждого риска есть мера; многие из них проверяются ещё на пилоте.'],
  ['Не станет ли', 'complex', 'Станет — если всё сразу. Поэтому сначала профессионалы, а запрос без аккаунта остаётся.'],
- ['Модель считает', 'econ_a', 'Все числа условные. Подставьте реальные — расчёт пересчитается сам.'],
- ['Рекомендуемый пакет', 'econ_res', 'Консервативный сценарий не окупается; базовый — около 4,4 года; оптимистичный — около 2.'],
+ ['Три расклада', 'econ_a', 'Все числа условные и без рублей: это индексы. Подставьте реальные — расчёт пересчитается сам.'],
+ ['Рекомендуемый пакет', 'econ_res', 'Консервативный расклад не окупается; базовый — около 4,4 года; оптимистичный — около 2. Рублей нет — только индекс.'],
  ['Что должно быть правдой', 'econ_s', 'Два допущения решают всё: доля нового оборота и число активных профессионалов.'],
+ ['Четыре расклада', 'econ_d', 'Что делаем в каждом случае: переход определяют проценты и количества пилота, а не суммы.'],
  ['Девять этапов', 'roadmap', 'Этапы 3 и 4 идут параллельно; до запуска около 9 месяцев.'],
  ['Прежде чем строить', 'pilot', 'Дешёвый пилот на действующем сайте покажет, есть ли спрос, ещё до разработки.'],
  ['Ответы на ключевые вопросы (1', 'qa1', 'Короткие ответы на вопросы 1–4. Главный источник роста — косметологи.'],
@@ -101,7 +102,7 @@ const flow = (s, steps, y, h, dark) => { const k = steps.length, w = (W - 2 * MX
 const img = (s, name, x, y, w, ar) => { const f = path.join(SHOTS, name + '.jpg'); if (!fs.existsSync(f)) return; const h = w * (ar || (MK.heights[name] || 860) / 1440);
   s.addShape(pres.ShapeType.roundRect, {x: x - 0.04, y: y - 0.04, w: w + 0.08, h: h + 0.08, rectRadius: 0.06, fill: {color: C.white}, line: {color: C.line, width: 0.75}}); s.addImage({path: f, x, y, w, h}); return h; };
 const dots = v => '●'.repeat(v) + '○'.repeat(5 - v);
-const pc = x => Math.round(x * 100) + '%', f1 = x => (x / 1e6).toFixed(1).replace('.', ','), rubk = x => Math.round(x / 1000) + ' тыс. ₽';
+const pc = x => Math.round(x * 100) + '%';
 const fm = (a, b) => `${a}`;
 
 
@@ -352,39 +353,53 @@ screen('Администрирование', 'Что встроить в дей�
   s.addText('ПЯТЬ ПРИНЦИПОВ, ЧТОБЫ НЕ МЕШАТЬ ПРОДАЖАМ', {x: 6.7, y: 1.9, w: 6, h: 0.3, fontFace: BF, fontSize: 11, bold: true, color: C.gold2, charSpacing: 2, margin: 0});
   body(s, ['Запрос информации — без аккаунта, как сегодня.', 'Одна матрица цен и один способ считать скидки.', 'Ручная проверка на старте: до ~40 заявок в месяц хватает половины ставки (≈ 25 минут на заявку).', 'Профессионалы и клиники первыми; клиентский кабинет — после доказанного эффекта.', 'Критерий остановки на каждом этапе: не прошли — не идём дальше.'], 6.7, 2.3, 6.05, 4.3, {size: 18}); }
 
-/* ---------- 27. экономика: допущения ---------- */
-const S = M.SC;
-{ const s = slide('Экономика · допущения', 'Модель считает увеличение валовой прибыли и вычитает затраты', {note: 'ВСЕ ИСХОДНЫЕ ДАННЫЕ УСЛОВНЫЕ: фактических показателей Астреи нет. Заменить цифрами компании. Оборот-ориентир для долей — 120 млн ₽ в год (условно).'});
-  const r = k => { const q = S[k]; return [tc(q.name, {bold: true, fill: {color: C.cream2}}), tc(q.pro.acc.join(' / ')), tc(`${pc(q.pro.active)} · ${q.pro.orders} · ${rubk(q.pro.aov)}`), tc(q.clinic.acc.join(' / ')), tc(`${pc(q.clinic.active)} · ${q.clinic.orders} · ${rubk(q.clinic.aov)}`), tc(`${pc(q.pro.incr)} / ${pc(q.clinic.incr)}`), tc(`${f1(q.devRec)} / ${f1(q.runRec)} млн ₽`)]; };
-  table(s, [[hc('СЦЕНАРИЙ'), hc('КОСМЕТОЛОГОВ, КОНЕЦ ГОДА 1/2/3'), hc('АКТИВНЫЕ · ЗАКАЗОВ/ГОД · ЧЕК'), hc('КЛИНИК 1/2/3'), hc('АКТИВНЫЕ · ЗАКАЗОВ · ЧЕК'), hc('ДОЛЯ «НОВОГО» ОБОРОТА'), hc('РАЗРАБОТКА / СОДЕРЖАНИЕ В ГОД')], r('cons'), r('base'), r('opt')], {colW: [1.7, 1.9, 2.0, 1.4, 2.0, 1.55, 1.58], fontSize: 11.5, rowH: 0.55});
-  cols(s, [['Как считаем', 'Эффект = «новая» выручка × маржа − «перераспределённая» выручка × снижение цены + удержание прежних клиентов × прежняя маржа + экономия времени менеджеров.'], ['Важно', 'Часть профессиональных заказов случилась бы и без кабинета — но по более высокой цене. Модель вычитает эту потерю.'], ['Пакеты', '«Рекомендуемый» — косметологи и клиники; «Полный» — плюс клиентский кабинет (разработка и поддержка дороже, эффект мал).']], 4.55, 2.2, {size: 14}); }
+/* ---------- 27. экономика: расклады (допущения, без сумм в рублях) ---------- */
+const S = M.SC, ixs = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(Math.round(x)), D0 = S.base.devRec, ixr = x => Math.round(x / D0 * 100);       // деньги в модели — в «заказах»; в слайдах — индекс (разработка базового рекомендуемого пакета = 100)
+{ const s = slide('Экономика · расклады', 'Три расклада вместо прогноза: считаем отношения, а не рубли', {note: 'ВСЕ ИСХОДНЫЕ ДАННЫЕ УСЛОВНЫЕ: фактических показателей Астреи нет. Заменить фактами компании; перевод в рубли — умножением на фактический средний заказ, вне концепции.'});
+  const r = k => { const q = S[k]; return [tc(q.name, {bold: true, fill: {color: C.cream2}}), tc(q.pro.acc.join(' / ')), tc(`${pc(q.pro.active)} · ${q.pro.orders} · ${Math.round(q.pro.aov * 100)}`), tc(q.clinic.acc.join(' / ')), tc(`${pc(q.clinic.active)} · ${q.clinic.orders} · ${Math.round(q.clinic.aov * 100)}`), tc(`${pc(q.pro.incr)} / ${pc(q.clinic.incr)}`), tc(`${ixr(q.devRec)} · ${ixr(q.runRec)}`)]; };
+  table(s, [[hc('РАСКЛАД'), hc('КОСМЕТОЛОГОВ, КОНЕЦ ГОДА 1/2/3'), hc('АКТИВНЫЕ · ЗАКАЗОВ/ГОД · РАЗМЕР ЗАКАЗА'), hc('КЛИНИК 1/2/3'), hc('АКТИВНЫЕ · ЗАКАЗОВ · РАЗМЕР'), hc('ДОЛЯ «НОВОГО» ОБОРОТА'), hc('РАЗРАБОТКА · СОДЕРЖАНИЕ В ГОД')], r('cons'), r('base'), r('opt')], {colW: [1.7, 1.9, 2.0, 1.4, 2.0, 1.55, 1.58], fontSize: 11.5, rowH: 0.55});
+  cols(s, [['Единица расчёта', 'Размер заказа и затраты — индекс: стоимость разработки рекомендуемого пакета в базовом раскладе = 100; размер заказа косметолога в базовом раскладе = 100. Сумм в рублях в расчёте нет.'], ['Как считаем', 'Эффект = «новый» оборот × маржа − «перераспределённый» оборот × снижение цены + удержание прежних клиентов × прежняя маржа + экономия времени менеджеров.'], ['Пакеты', '«Рекомендуемый» — косметологи и клиники; «Полный» — плюс клиентский кабинет (разработка и поддержка дороже, эффект мал).']], 4.55, 2.2, {size: 14}); }
 
-/* ---------- 28. экономика: результат ---------- */
-const ev = (k, p) => M.econ(k, p);
-{ const s = slide('Экономика · результат', 'Рекомендуемый пакет: базовый сценарий окупается лишь на пятый год', {note: 'Чистый эффект за год, млн ₽, после затрат на содержание. Окупаемость после года 3 — оценка по уровню третьего года. Клиентский кабинет в полном пакете удлиняет окупаемость: его эффект меньше затрат на него.'});
-  const row = (k, p) => { const e = ev(k, p); return [tc(e.name, {bold: true, fill: {color: C.cream2}}), tc(f1(e.dev)), ...e.years.map(y => tc(f1(y.net), {color: y.net < 0 ? C.bad : C.ok, bold: true, align: 'center'})), tc(f1(e.years[2].cum), {bold: true, align: 'center'}), tc(e.payback ? e.payback.toFixed(1).replace('.', ',') + ' г.' : 'не окупается', {align: 'center'})]; };
+/* ---------- 28. экономика: результат (индекс) ---------- */
+const ev = (k, p) => M.econIdx(k, p);
+{ const s = slide('Экономика · результат', 'Рекомендуемый пакет: базовый расклад окупается лишь на пятый год', {note: 'Индекс: разработка рекомендуемого пакета в базовом раскладе = 100. Чистый эффект за год — после затрат на содержание. Окупаемость после года 3 — оценка по уровню третьего года. Клиентский кабинет в полном пакете удлиняет окупаемость.'});
+  const row = (k, p) => { const e = ev(k, p); return [tc(e.name, {bold: true, fill: {color: C.cream2}}), tc(Math.round(e.dev), {align: 'center'}), ...e.years.map(y => tc(ixs(y.net), {color: y.net < 0 ? C.bad : C.ok, bold: true, align: 'center'})), tc(ixs(e.years[2].cum), {bold: true, align: 'center'}), tc(e.payback ? e.payback.toFixed(1).replace('.', ',') + ' г.' : 'не окупается', {align: 'center'})]; };
   s.addText('РЕКОМЕНДУЕМЫЙ ПАКЕТ · косметологи + клиники', {x: MX, y: 1.75, w: 7, h: 0.28, fontFace: BF, fontSize: 10.5, bold: true, color: C.gold2, charSpacing: 1, margin: 0});
-  table(s, [[hc('СЦЕНАРИЙ'), hc('РАЗРАБОТКА'), hc('ГОД 1', null, null, {align: 'center'}), hc('ГОД 2', null, null, {align: 'center'}), hc('ГОД 3', null, null, {align: 'center'}), hc('ИТОГ 3 ЛЕТ', null, null, {align: 'center'}), hc('ОКУПАЕМОСТЬ', null, null, {align: 'center'})], row('cons', 'rec'), row('base', 'rec'), row('opt', 'rec')], {x: MX, y: 2.05, w: 7.2, colW: [1.6, 1.25, 0.7, 0.7, 0.7, 0.95, 1.3], fontSize: 11, rowH: 0.42});
+  table(s, [[hc('РАСКЛАД'), hc('РАЗРАБОТКА', null, null, {align: 'center'}), hc('ГОД 1', null, null, {align: 'center'}), hc('ГОД 2', null, null, {align: 'center'}), hc('ГОД 3', null, null, {align: 'center'}), hc('ИТОГ 3 ЛЕТ', null, null, {align: 'center'}), hc('ОКУПАЕМОСТЬ', null, null, {align: 'center'})], row('cons', 'rec'), row('base', 'rec'), row('opt', 'rec')], {x: MX, y: 2.05, w: 7.2, colW: [1.6, 1.25, 0.7, 0.7, 0.7, 0.95, 1.3], fontSize: 11, rowH: 0.42});
   s.addText('ПОЛНЫЙ ПАКЕТ · + клиентский кабинет', {x: MX, y: 4.2, w: 7, h: 0.28, fontFace: BF, fontSize: 10.5, bold: true, color: C.gold2, charSpacing: 1, margin: 0});
   table(s, [row('cons', 'full'), row('base', 'full'), row('opt', 'full')], {x: MX, y: 4.5, w: 7.2, colW: [1.6, 1.25, 0.7, 0.7, 0.7, 0.95, 1.3], fontSize: 11, rowH: 0.42});
+  s.addText('Возврат вложений за 3 года: ' + ['cons', 'base', 'opt'].map(k => ev(k, 'rec').name.toLowerCase() + ' ' + Math.round(ev(k, 'rec').ret3) + ' %').join(' · ') + '. 100 % и выше — вложения вернулись.', {x: MX, y: 6.25, w: 7.2, h: 0.55, fontFace: BF, fontSize: 11.5, color: C.mut, margin: 0, valign: 'top'});
   const ks = ['cons', 'base', 'opt'], ee = ks.map(k => ev(k, 'rec'));
-  s.addText('НАКОПЛЕННЫЙ ЭФФЕКТ, МЛН ₽ · рекомендуемый пакет', {x: 8.1, y: 1.75, w: 4.7, h: 0.28, fontFace: BF, fontSize: 10.5, bold: true, color: C.gold2, charSpacing: 1, margin: 0});
-  s.addChart(pres.charts.BAR, ee.map(e => ({name: e.name, labels: ['Год 1', 'Год 2', 'Год 3'], values: e.years.map(y => +(y.cum / 1e6).toFixed(1))})), {x: 8.0, y: 2.05, w: 4.8, h: 4.7, barDir: 'col', barGrouping: 'clustered', chartColors: ['8A6C33', '16294F', '2F7A55'], showValue: true, dataLabelFontSize: 10, dataLabelFormatCode: '0.0', dataLabelColor: C.ink, catAxisLabelFontSize: 11, valAxisLabelFontSize: 10, valGridLine: {color: 'E5DCC8', size: 0.5}, showLegend: true, legendPos: 'b', legendFontSize: 10, barGapWidthPct: 60}); }
+  s.addText('НАКОПЛЕННЫЙ ИТОГ, ИНДЕКС · рекомендуемый пакет', {x: 8.1, y: 1.75, w: 4.7, h: 0.28, fontFace: BF, fontSize: 10.5, bold: true, color: C.gold2, charSpacing: 1, margin: 0});
+  s.addChart(pres.charts.BAR, ee.map(e => ({name: e.name, labels: ['Год 1', 'Год 2', 'Год 3'], values: e.years.map(y => Math.round(y.cum))})), {x: 8.0, y: 2.05, w: 4.8, h: 4.7, barDir: 'col', barGrouping: 'clustered', chartColors: ['8A6C33', '16294F', '2F7A55'], showValue: true, dataLabelFontSize: 10, dataLabelFormatCode: '0', dataLabelColor: C.ink, catAxisLabelFontSize: 11, valAxisLabelFontSize: 10, valGridLine: {color: 'E5DCC8', size: 0.5}, showLegend: true, legendPos: 'b', legendFontSize: 10, barGapWidthPct: 60}); }
 
 /* ---------- 29. чувствительность ---------- */
-{ const s = slide('Экономика · чувствительность', 'Что должно быть правдой, чтобы за 3 года не уйти в минус', {note: 'Расчёт по модели concept/accounts/shared/model.js; значения пересчитываются при смене допущений.'});
-  const clone = o => JSON.parse(JSON.stringify(o)); const base = clone(S.base);
-  const cum3 = () => M.econ('base', 'rec').years[2].cum;
-  const bis = (set, lo, hi) => { for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; set(m); if (cum3() < 0) lo = m; else hi = m; } return hi; };
-  const reset = () => { Object.keys(base).forEach(k => { S.base[k] = clone(base[k]); }); };
-  const be = bis(x => { ['pro', 'clinic', 'client'].forEach(k => { S.base[k].incr = x; }); }, 0, 1); reset();
-  const ba = bis(k => { ['pro', 'clinic', 'client'].forEach(q => { S.base[q].active = base[q].active * k; }); }, .2, 6); reset();
-  S.base.devRec = base.devRec * 1.5; const p15 = M.econ('base', 'rec').payback; S.base.devRec = base.devRec * 0.7; const p07 = M.econ('base', 'rec').payback; reset();
-  const big = (x, y, num, cap) => { s.addShape(pres.ShapeType.roundRect, {x, y, w: 3.95, h: 2.6, rectRadius: 0.12, fill: {color: C.paper}, line: {color: C.line, width: 0.75}}); s.addText(num, {x: x + 0.25, y: y + 0.2, w: 3.45, h: 1.0, fontFace: HF, fontSize: 44, bold: true, color: C.navy, margin: 0}); s.addText(cap, {x: x + 0.25, y: y + 1.25, w: 3.45, h: 1.25, fontFace: BF, fontSize: 12.5, color: C.mut, margin: 0, valign: 'top'}); };
-  big(MX, 1.85, pc(be), 'доля «нового» оборота, при которой базовый сценарий выходит в ноль за 3 года (допущение — ' + pc(S.base.pro.incr) + ')');
-  big(MX + 4.1, 1.85, '×' + ba.toFixed(1).replace('.', ','), 'во сколько раз должно вырасти число активных профессионалов относительно базового допущения');
-  big(MX + 8.2, 1.85, p15.toFixed(1).replace('.', ',') + ' г.', 'окупаемость базового сценария, если разработка дороже на 50 % (при −30 %: ' + p07.toFixed(1).replace('.', ',') + ' г.)');
-  body(s, ['Главный рычаг| — доля заказов, которые без кабинета не случились бы вообще (новые клиенты и больше закупок).', 'Вторая зависимость| — сколько профессионалов реально активны и как часто покупают.', 'Скидка «своим»:| чем больше выручки перераспределяется, тем сильнее она съедает маржу — опт и профпрайс нельзя делать щедрее порога.', 'Вывод:| до разработки проверить эти два допущения на пилоте без разработки.'], MX, 4.7, W - 2 * MX, 2.2, {size: 14.5, gap: 5}); }
+{ const s = slide('Экономика · чувствительность', 'Что должно быть правдой, чтобы за 3 года не уйти в минус', {note: 'Расчёт по модели concept/accounts/shared/model.js; значения пересчитываются при смене допущений. Рубли не используются.'});
+  const be = M.breakEvenIncr('rec'), ba = M.breakEvenActive('rec');
+  const p15 = M.withBase(q => { q.devRec *= 1.5; }, 'rec').payback, p07 = M.withBase(q => { q.devRec *= 0.7; }, 'rec').payback;
+  const big = (x, y, num, cap) => { s.addShape(pres.ShapeType.roundRect, {x, y, w: 3.95, h: 1.95, rectRadius: 0.12, fill: {color: C.paper}, line: {color: C.line, width: 0.75}}); s.addText(num, {x: x + 0.25, y: y + 0.12, w: 3.45, h: 0.75, fontFace: HF, fontSize: 38, bold: true, color: C.navy, margin: 0}); s.addText(cap, {x: x + 0.25, y: y + 0.92, w: 3.45, h: 0.95, fontFace: BF, fontSize: 11.5, color: C.mut, margin: 0, valign: 'top'}); };
+  big(MX, 1.8, pc(be), 'доля «нового» оборота, при которой базовый расклад выходит в ноль за 3 года (допущение — ' + pc(S.base.pro.incr) + ')');
+  big(MX + 4.1, 1.8, '×' + ba.toFixed(1).replace('.', ','), 'во сколько раз должно вырасти число активных профессионалов относительно базового допущения');
+  big(MX + 8.2, 1.8, p15.toFixed(1).replace('.', ',') + ' г.', 'окупаемость базового расклада, если разработка дороже на 50 % (при −30 %: ' + p07.toFixed(1).replace('.', ',') + ' г.)');
+  const T = M.tornado('rec'), rows = T.rows.slice().sort((a, b) => Math.abs(b.plus) - Math.abs(a.plus));
+  s.addText('ЧТО СИЛЬНЕЕ ВСЕГО ДВИГАЕТ РЕЗУЛЬТАТ · пункты индекса при изменении допущения на 20 %', {x: MX, y: 3.95, w: 7.4, h: 0.28, fontFace: BF, fontSize: 10.5, bold: true, color: C.gold2, charSpacing: 1, margin: 0});
+  s.addChart(pres.charts.BAR, [{name: 'Хуже на 20 %', labels: rows.map(r => r.name), values: rows.map(r => Math.round(r.minus))}, {name: 'Лучше на 20 %', labels: rows.map(r => r.name), values: rows.map(r => Math.round(r.plus))}], {x: MX - 0.1, y: 4.2, w: 7.6, h: 2.85, barDir: 'bar', barGrouping: 'clustered', chartColors: ['A04B3F', '2F7A55'], showValue: true, dataLabelFontSize: 9, dataLabelFormatCode: '+0;−0', dataLabelColor: C.ink, catAxisLabelFontSize: 10, catAxisOrientation: 'maxMin', valAxisLabelFontSize: 9, valGridLine: {color: 'E5DCC8', size: 0.5}, catGridLine: {style: 'none'}, showLegend: true, legendPos: 'b', legendFontSize: 10, barGapWidthPct: 40, catAxisLabelPos: 'low'});
+  body(s, ['Главный рычаг| — доля заказов, которые без кабинета не случились бы вообще (новые клиенты и больше закупок).', 'Вторая зависимость| — сколько профессионалов реально активны и как часто покупают.', 'Скидка «своим»:| чем больше оборота перераспределяется, тем сильнее она съедает маржу — опт и профпрайс нельзя делать щедрее порога.', 'Вывод:| до разработки проверить эти допущения на пилоте без разработки.'], 8.3, 4.1, W - MX - 8.3, 2.9, {size: 12.5, gap: 4}); }
+
+/* ---------- 30. расклады решения ---------- */
+{ const s = slide('Расклады решения', 'Четыре расклада по итогам пилота: условия и критерии, без сумм', {note: 'Критерии и пороги — предложение автора; утверждает руководство. Суммы в рублях в концепции не прогнозируются. Переход между раскладами определяют проценты и количества, а не суммы.'});
+  const be = M.breakEvenIncr('rec'), ba = M.breakEvenActive('rec');
+  const cw = (W - 2 * MX - 0.25 * 3) / 4, ch = 4.75;
+  const RK = [
+    ['1 · Остановиться', 'Если пилот не дал критериев', ['Условие:| менее 40 одобренных профессионалов или менее 5 клиник; менее 25 % купили за 60 дней.', 'Делаем:| оставляем «Стать партнёром», условия через менеджера, прайс — файлом.', 'Экономика:| затраты — только пилот, 5–10 % от стоимости разработки.'], {}],
+    ['2 · Косметологи', 'MVP для профессионалов', ['Условие:| профессионалы подтвердили спрос, клиник мало.', 'Делаем:| регистрация, документы, проверка, профессиональный прайс, заявка менеджеру. Клиники — договором вручную.', 'Экономика:| дешевле рекомендуемого пакета; держится на числе активных профессионалов.'], {}],
+    ['3 · Косметологи + клиники', 'Рекомендуемый', ['Условие:| оба критерия выполнены, проверка ≤ 30 минут на заявку.', 'Делаем:| кабинеты, проверка, матрица цен, Stella по категориям.', 'Экономика:| базовый расклад окупается ≈ 4,4 года; ноль при доле «нового» оборота ≈ ' + pc(be) + ' или ×' + ba.toFixed(1).replace('.', ',') + ' активных.'], {kind: 'dark'}],
+    ['4 · Полный', '+ клиентский кабинет', ['Условие:| доказан эффект по профессионалам и клиникам, растут повторные заказы, нет конфликта цен с партнёрами.', 'Делаем:| клиентский кабинет, повтор заказа, баллы.', 'Экономика:| удлиняет окупаемость (≈ 4,8 года в базовом раскладе).'], {}]];
+  RK.forEach((r, i) => { const x = MX + i * (cw + 0.25), dark = r[3].kind === 'dark';
+    s.addShape(pres.ShapeType.roundRect, {x, y: 1.85, w: cw, h: ch, rectRadius: 0.12, fill: {color: dark ? C.navy2 : C.paper}, line: {color: dark ? C.navy2 : C.line, width: 0.75}});
+    s.addText(r[0].toUpperCase(), {x: x + 0.2, y: 1.98, w: cw - 0.4, h: 0.3, fontFace: BF, fontSize: 10.5, bold: true, color: dark ? C.goldl : C.gold2, charSpacing: 1, margin: 0});
+    s.addText(r[1], {x: x + 0.2, y: 2.3, w: cw - 0.4, h: 0.5, fontFace: HF, fontSize: 15, bold: true, color: dark ? C.white : C.navy, margin: 0, valign: 'top'});
+    s.addText(bl(r[2]), {x: x + 0.2, y: 2.85, w: cw - 0.4, h: ch - 1.15, fontFace: BF, fontSize: 11.5, color: dark ? 'F3ECDC' : C.ink, valign: 'top', paraSpaceAfter: 5, margin: 0}); }); }
 
 /* ---------- 30. этапы ---------- */
 { const s = slide('Этапы внедрения', 'Девять этапов, около 9 месяцев до первого запуска и ещё три на оптимизацию', {note: 'Сроки ориентировочные и зависят от подрядчика и готовности юридических документов. Этапы 3 и 4 идут параллельно.'});
@@ -397,7 +412,7 @@ const ev = (k, p) => M.econ(k, p);
   s.addText('ЭТАП 0 · ПИЛОТ НА ДЕЙСТВУЮЩЕМ САЙТЕ, 6–8 НЕДЕЛЬ', {x: MX, y: 1.85, w: 7.5, h: 0.3, fontFace: BF, fontSize: 11, bold: true, color: C.gold2, charSpacing: 2, margin: 0});
   body(s, ['В форму «Стать партнёром» добавляем поле «категория» и приложение документов по защищённой ссылке или почте.', 'Проверяет менеджер по чек-листу (диплом, сертификат, практика; ЕГРЮЛ, лицензия).', 'Профессиональный прайс выдаётся персонально после одобрения — сначала файлом, без публикации на сайте.', 'Статус фиксируется в «Заявках» админки (поле и комментарий), цели — в Метрике.'], MX, 2.25, 7.4, 4.4, {size: 17.5});
   card(s, 8.4, 1.85, 4.33, 3.5, 'Критерии «идти дальше»', ['≥ 40 одобренных профессионалов и ≥ 5 клиник за пилот', '≥ 25 % одобренных купили в течение 60 дней', 'Проверка ≤ 30 минут на заявку', 'Скидка «своим» не съела маржу сверх порога'], {kind: 'dark', size: 14});
-  s.addText('Условная стоимость пилота — 0,3–0,6 млн ₽ (юрист, правка форм через админку, чек-лист). Это 5–10 % от разработки полной системы.', {x: 8.4, y: 5.5, w: 4.33, h: 1.2, fontFace: BF, fontSize: 13, color: C.mut, margin: 0, valign: 'top'}); }
+  s.addText('Стоимость пилота — малая: время менеджера и юриста, правка форм через админку, чек-лист — около 5–10 % от стоимости разработки (индекс).', {x: 8.4, y: 5.5, w: 4.33, h: 1.2, fontFace: BF, fontSize: 13, color: C.mut, margin: 0, valign: 'top'}); }
 
 /* ---------- 32–33. независимая оценка ---------- */
 { const s = slide('Независимая оценка', 'Ответы на ключевые вопросы (1–4)');

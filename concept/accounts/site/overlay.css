@@ -51,7 +51,8 @@
 button.cn-note:hover{color:var(--navy,#0b1a33);text-decoration:underline;text-underline-offset:3px}
 .cn-price.pro .cn-l,.cn-price.clinic .cn-l{color:#2f7a55}
 .cn-price.pend .cn-note{color:#a8741a}
-.cn-demo{margin-left:auto;font:700 8px/1 var(--sans,system-ui,sans-serif);letter-spacing:.2em;color:rgba(138,108,51,.55)}
+.cn-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cn-demo{font:700 8px/1 var(--sans,system-ui,sans-serif);letter-spacing:.2em;color:rgba(138,108,51,.5)}
 .pcard .cn-price{margin-top:8px}
 .dt-plaque .cn-price{margin:16px 0 4px}.dt-plaque .cn-price b{font-size:34px}
 
@@ -83,3 +84,52 @@ button.cn-note:hover{color:var(--navy,#0b1a33);text-decoration:underline;text-un
 .cn-strip{margin-top:18px}
 .cn-btn svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:700px){.cn-strip{position:relative;padding:14px 44px 14px 16px;gap:10px}.cn-strip .cn-sic{display:none}.cn-strip .cn-tx{flex:1 1 100%}.cn-strip .cn-x{position:absolute;top:8px;right:8px}}
+
+/* ---------- масштаб ценников (редакция 2) ---------- */
+/* список каталога: спокойнее по размеру, одна колонка текста */
+.pcard .cn-price{margin-top:10px}
+.pcard .cn-price b{font-size:21px}
+.pcard .cn-price s{font-size:12px}
+
+/* карусель «Рекомендуем»: текст в карточке по центру, ценник — тоже; цены разных карточек стоят на одной линии (карточки одной высоты, ценник прижат вниз) */
+.shw-pop-t{align-items:stretch}
+.shw-pop-t .shw-pc{height:auto}
+.shw-pop-t .shw-pc-b{flex:1 1 auto}
+.shw-pc .cn-price.compact{width:100%;margin:auto 0 0;padding-top:5px;gap:1px;justify-items:center;text-align:center}
+.shw-pc .cn-price.compact .cn-r{justify-content:center;align-items:baseline;gap:0 6px;flex-wrap:nowrap}
+.shw-pc .cn-price.compact b{font-size:16px;line-height:1.15;white-space:nowrap}
+.shw-pc .cn-price.compact b.ask{font-size:13px}
+.shw-pc .cn-price.compact s{font-size:11px;white-space:nowrap}
+.shw-pc .cn-price.compact .cn-note{justify-content:center;gap:4px;font-size:10px;line-height:1.2;white-space:nowrap}
+.shw-pc .cn-price.compact .cn-note svg{width:11px;height:11px}
+.shw-pc .cn-price.compact .cn-save{font-size:10px;line-height:1.2;white-space:nowrap}
+/* место под ценник в карусели: высота плашки фиксирована сценой — убираем строку «вид» (она повторяется в подсказке) и уплотняем отступы, кнопка «Запросить» остаётся */
+.shw-pop{padding-top:12px}
+.shw-pop-h{margin-bottom:6px}
+.shw-pc.cn-has .shw-pc-k{display:none}
+.shw-pop-t .shw-pc.cn-has .shw-pc-b{padding-top:7px}
+.shw-pc .cn-price.compact{padding-top:3px;margin-bottom:0}
+.shw-pc.cn-has .shw-ask{margin-top:4px}
+
+/* подсказка при наведении на товар витрины (сцена): цена под описанием, перед тегами */
+.shw-tip .cn-price.panel{margin:9px 0 0;padding-top:8px;gap:2px;border-top:1px solid rgba(86,60,30,.16)}
+.shw-tip .cn-price.panel .cn-l{font-size:9px}
+.shw-tip .cn-price.panel b{font-size:21px}
+.shw-tip .cn-price.panel b.ask{font-size:15px}
+.shw-tip .cn-price.panel s{font-size:12px}
+.shw-tip .cn-price.panel .cn-save{font-size:11px}
+.shw-tip .cn-price.panel .cn-note{font-size:11px}
+.shw-tip .cn-price.panel + .t-tg{margin-top:9px}
+
+/* карточка товара после нажатия на предмет в сцене */
+.shw-card .cn-price{margin:11px 0 2px;padding-top:9px;gap:2px;border-top:1px solid rgba(86,60,30,.16)}
+.shw-card .cn-price b{font-size:22px}
+.shw-card .cn-price b.ask{font-size:16px}
+.shw-card .cn-price .cn-note{font-size:11.5px;line-height:1.35}
+
+/* быстрый просмотр (глаз в панели) */
+.qv-info .cn-price{margin:14px 0 6px;padding:12px 0 0;border-top:1px solid var(--line-soft,rgba(11,26,51,.1))}
+.qv-info .cn-price b{font-size:28px}
+
+/* телефон: карточки списка и карусели без лишнего */
+@media (max-width:700px){.pcard .cn-price b{font-size:19px}}
