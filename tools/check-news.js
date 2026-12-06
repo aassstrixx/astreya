@@ -2,6 +2,8 @@
 /* Проверка страницы «Новости» (интерактивная газета на каменном столе) и страниц статей в браузере: нужны Playwright и Chromium (без них проверка пропускается).
    Газета: вход (камера опускается от прокрутки, прокрутка не блокируется, «Открыть газету»), содержание из data/news.json (все материалы, тексты, ссылки, «до 15%»),
    листание кнопками / клавишами / точками / перетаскиванием (мышь, касание), «живой» лист (изгиб, тень на нижнем листе, пружина без выхода за 0…1), отлип уголка,
+   ход листов от прокрутки, как у журнала на главной (обложка и каждый лист поворачиваются вслед за прокруткой, посередине разворота страница стоит; колесо — один разворот за жест, у краёв — обычная прокрутка;
+   доворот после остановки посередине; выход — растворение сцены; клавиши PageUp/PageDown/Home/End; #newspaper/N; inert у невидимых страниц; снятие слушателей при переходе без перезагрузки),
    фильтры, оглавление, ссылки вида #s3 / #a-n4 / #read-n4 / ?cat=, статья поверх газеты и возврат на тот же разворот, подписка (форма уходит), Стелла (asst-chip / asst-open),
    телефон 390 (одна страница, свайп, без горизонтальной прокрутки), «меньше движения» (кроссфейд, без пружины), без JS (архив списком), страницы статей (бумага на камне, действия те же).
    Запуск: node tools/check-news.js (после node tools/build.js). Код возврата ≠ 0 при ошибках. */
@@ -63,7 +65,7 @@ const norm = s => String(s || '').replace(/[\s  ]+/g, ' ').trim();
   const y0 = await p.evaluate(() => pageYOffset); await p.mouse.move(700, 500); await p.mouse.wheel(0, 260); await p.waitForTimeout(500);
   const s1 = await st(p), y1 = await p.evaluate(() => pageYOffset);
   t(y1 > y0 + 100 && s1.p > 0.05 && s1.p < .9, 'вход: прокрутка колесом не блокируется, камера опускается (p растёт)', {y0, y1, p: s1.p});
-  const frames = []; for (const k of [.1, .3, .5, .7, .9]) { await scrollP(p, k); await p.waitForTimeout(260); frames.push(await p.evaluate(() => { const c = document.querySelector('[data-np-cam]'); return parseFloat(c.style.getPropertyValue('--rx') || '0'); })); }
+  const frames = []; for (const k of [.1, .3, .5, .7, .9]) { await scrollP(p, k); await p.waitForFunction(k => Math.abs(window.Astreya.news.state().p - k) < .06, k, {timeout: 6000}).catch(() => {}); await p.waitForTimeout(260); frames.push(await p.evaluate(() => { const c = document.querySelector('[data-np-cam]'); return parseFloat(c.style.getPropertyValue('--rx') || '0'); })); }
   t(frames.every((v, i) => i === 0 || v < frames[i - 1]) && frames[0] > 35 && frames[4] < 12, 'вход: угол камеры плавно уменьшается по фазам входа', frames);
   await scrollP(p, 0); await p.waitForTimeout(600);
   await toOpen(p); s = await st(p);
@@ -133,7 +135,7 @@ const norm = s => String(s || '').replace(/[\s  ]+/g, ' ').trim();
       out.push({id, same: a.cta ? !!b && new URL(a.cta.href, location.href).href === u(b.getAttribute('href')) : !b, h1: (d.querySelector('h1') || {}).textContent === a.title, sheet: !!d.querySelector('.na-sheet'), band: !!d.querySelector('.cta-band')}); } return out; }, data.arts);
   t(cmp.length === 9 && cmp.every(x => x.same && x.h1 && x.sheet && x.band), 'статьи: 9 отдельных страниц (бумага .na-sheet, прежний заголовок и призыв), главное действие = действию в газете', cmp.filter(x => !(x.same && x.h1 && x.sheet && x.band)));
   /* подписка */
-  await p.evaluate(() => window.Astreya.news.go(6, {instant: true})); await settle(p);
+  await p.evaluate(() => window.Astreya.news.go(5, {instant: true})); await settle(p);
   await p.fill('.np-coupon [name=email]', 'news-test@example.com'); await p.check('.np-coupon [name=agree]'); await p.click('.np-coupon button[type=submit]'); await p.waitForTimeout(900);
   t(leads.some(l => /news-test@example\.com/.test(JSON.stringify(l))) && await p.evaluate(() => !!document.querySelector('.np-coupon .ok')), 'подписка: форма уходит (запрос на /api/lead), на купоне — подтверждение', leads.slice(-1));
   /* Стелла убрана из газеты; шапка прозрачная над столом */
@@ -152,6 +154,88 @@ const norm = s => String(s || '').replace(/[\s  ]+/g, ' ').trim();
   p = await open('news.html?cat=edu', 1440, 900); await settle(p); s = await st(p);
   t(s.filter === 'edu' && await p.evaluate(() => [...document.querySelectorAll('.np-ai')].filter(e => e.offsetParent).length === 2), 'адрес ?cat=edu: фильтр включён, в архиве 2 материала', s); await p.context().close();
 
+  /* ================= ХОД ЛИСТОВ ОТ ПРОКРУТКИ — КАК У ЖУРНАЛА (js/house.js) ================= */
+  p = await open('news.html', 1440, 900); await p.evaluate(() => { window.__NP_SNAP = false; });             // без доворота: проверяем точные промежуточные положения
+  /* фон вместо дымки: стена и пол — настоящие <img> (первый кадр без lazy и с fetchpriority), молочной подложки нет, сцена не прозрачна к цвету «молока» */
+  const bg = await p.evaluate(() => { const w = document.querySelector('.np-wall'), f = document.querySelector('.np-floor'), v = getComputedStyle(document.querySelector('.np-sticky'), '::before').content; return {wall: !!w && w.getAttribute('fetchpriority') === 'high' && !w.hasAttribute('loading') && w.complete && w.naturalWidth >= 2400 && /wall\.webp/.test(w.currentSrc) && !!w.closest('.np-cam-bg'), floor: !!f && f.getAttribute('fetchpriority') === 'high' && !f.hasAttribute('loading') && f.complete && f.naturalWidth >= 2400, veil: v, cams: document.querySelectorAll('.np-cam-bg, [data-np-cam]').length}; });
+  t(bg.wall && bg.floor && (bg.veil === 'none' || bg.veil === 'normal') && bg.cams === 2, 'фон: стена (wall.webp ≥ 2400 px) и пол — <img> без lazy и с fetchpriority=high, молочной подложки (::before) нет, у стены своя камера-двойник', bg);
+  t(await p.evaluate(() => { const a = document.querySelector('[data-np-cam]').style.cssText, cs = [...document.querySelectorAll('[data-np-cams]')]; return cs.length === 4 && cs.every(c => c.style.cssText === a) && /--rx/.test(a) && !!document.querySelector('[data-np-cambg]'); }), 'фон: камеры-двойники (стена и вещи, пол, колонна, стекло) получают те же наклон и сдвиг, что камера газеты (шва между стеной и полом нет при любом положении прокрутки)');
+  const cs0 = await p.evaluate(() => { const n = window.Astreya.news, i = n.state().intro, y = Math.round(n.scrollFor(1) - i + i * .4); window.scrollTo({top: y, behavior: 'instant'}); return y; }); await p.waitForTimeout(400);
+  t(await p.evaluate(() => { const a = document.querySelector('[data-np-cam]').style.cssText, cs = [...document.querySelectorAll('[data-np-cams]')]; return cs.every(c => c.style.cssText === a) && /--rx:\s*[1-9]/.test(a); }), 'фон: на полпути камеры все пять камер-двойников стоят под одним углом (--rx, --tz, --ty совпадают)', cs0);
+  /* комната — настоящие объёмные предметы (грани в пространстве), а не рисунок на стене; золотой диск — круглое тело с толщиной в обоих режимах (np-lo и полном) */
+  const rm = await p.evaluate(() => { const g = document.querySelector('[data-np-cambg] .np-wg'), fs = g ? [...g.querySelectorAll('.nr-f')] : []; return {n: fs.length, mx: fs.every(e => /^matrix3d\(/.test(e.style.transform)), parts: ['.nr-mouth', '.nr-lf', '.nr-st', '.nr-pg', '.nr-tr', '.nr-dc'].every(q => !!g.querySelector(q)), zs: new Set(fs.map(e => e.style.transform.split(',')[14])).size}; });
+  t(rm.n >= 120 && rm.mx && rm.parts && rm.zs > 30, 'комната: полка, плинтус, книги, ваза, шар и ветка с листьями — ' + rm.n + ' граней в пространстве (matrix3d), на разной глубине: настоящий параллакс, не картинка на стене', rm);
+  /* растение — одно тело: у каждого листа основание черешка лежит на стебле, стебли выходят из горловины вазы, всё в одной группе с вазой (листьев «в воздухе» нет); стебель виден (не срезан как обратная грань) */
+  const RM = require(path.join(ROOT, 'src/news-room.json')), v3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dt3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ln3 = a => Math.hypot(a[0], a[1], a[2]);
+  const segDist = (pt, st) => { const c0 = [st.p[0] + st.a[0] / 2, st.p[1] + st.a[1] / 2, st.p[2] + st.a[2] / 2], b = st.b, w = v3(pt, c0), k = Math.max(0, Math.min(1, dt3(w, b) / dt3(b, b))); return ln3(v3(w, [b[0] * k, b[1] * k, b[2] * k])); };
+  const orph = RM.leaves.filter(l => Math.min(...RM.stems.map(st => segDist(l.st, st))) > 3 || Math.abs(ln3(v3([l.p[0] + l.a[0] / 2 + l.b[0] * 0, l.p[1] + l.a[1] / 2, l.p[2] + l.a[2] / 2], l.st)) - ln3(l.b) * .22) > 3);
+  t(RM.leaves.length >= 40 && orph.length === 0 && RM.stems.length >= 20, 'растение: у каждого из ' + RM.leaves.length + ' листьев черешок (22 % длины листа) начинается на стебле — «висящих» листьев нет; стеблей ' + RM.stems.length, {orph: orph.length});
+  const vz = RM.vase.prof[RM.vase.prof.length - 1][1] + RM.shelf.top, st0 = RM.stems.filter((_, i) => i % 4 === 0), far = st0.filter(st => Math.hypot(st.p[0] + st.a[0] / 2 - RM.vase.x, st.p[1] - RM.vase.y) > RM.vase.prof[RM.vase.prof.length - 1][0] || st.p[2] > vz);
+  t(st0.length === 5 && far.length === 0, 'растение: 5 стеблей начинаются внутри горловины вазы (ниже её среза, в пределах её радиуса)', {n: st0.length, far: far.length});
+  const pl = await p.evaluate(() => { const g = document.querySelector('[data-np-cambg] .np-wg'), st = [...g.querySelectorAll('.nr-st')], lf = [...g.querySelectorAll('.nr-lf')], cs = e => getComputedStyle(e); return {st: st.length, lf: lf.length, bf: st.every(e => cs(e).backfaceVisibility === 'visible') && lf.every(e => cs(e).backfaceVisibility === 'visible'), pet: lf.every(e => getComputedStyle(e, '::before').content !== 'none' && /gradient/.test(getComputedStyle(e).backgroundImage)), sameGroup: !!g.querySelector('.nr-mouth') && g.querySelectorAll('.nr-lf').length > 0, order: [...document.querySelectorAll('[data-np-world] > .np-cam')].map(e => e.className.split(' ').find(c => /^np-cam-/.test(c)) || 'main').join('>')}; });
+  t(pl.st >= 20 && pl.lf >= 30 && pl.bf && pl.pet && pl.sameGroup && pl.order === 'np-cam-fl>np-cam-bg>np-cam-ped>np-cam-gl>main', 'растение и ваза — в одной группе (одна камера); ленты стеблей и листья видны с обеих сторон; черешок у каждого листа; порядок камер: пол < стена и вещи < колонна < стекло < газета (постамент стоит на полу и закрывает его)', pl);
+  const disc = []; for (const lo of [true, false]) { await p.evaluate(lo => document.querySelector('[data-np]').classList.toggle('np-lo', lo), lo); await p.waitForTimeout(250);
+    disc.push(await p.evaluate(() => { const v = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).display : 'none'; }, leg = document.querySelector('.np-leg'); return {cap: v('.np-pcap'), ring: v('.np-ped u'), plinth: v('.np-ppl'), leg: leg ? getComputedStyle(leg).display : 'none', clip: leg ? getComputedStyle(leg).clipPath : ''}; })); }
+  t(disc.every(d => d.cap !== 'none' && d.ring !== 'none' && d.plinth !== 'none') && disc[0].leg === 'block' && disc[0].clip !== 'none' && disc[1].leg === 'none', 'золотая подложка: крышка-эллипс, воротник-призма и диск плинта есть и в лёгком режиме (ствол — плоскость без воротника), и в полном (ствол — призма)', disc);
+  const sAt = s => p.evaluate(s => { const n = window.Astreya.news, y = Math.round(n.scrollFor(1) - n.state().intro + s); window.scrollTo({top: y, behavior: 'instant'}); return y; }, s);       // s — сколько прокручено в сцене
+  const iv = await p.evaluate(() => { const x = window.Astreya.news.state(); return {intro: x.intro, step: x.stepPx, flip: x.flip, hold: x.hold, exit: x.exit}; });
+  const sm = x => x * x * (3 - 2 * x), cvr = k => sm(Math.min(1, Math.max(0, (k - .40) / .52))), fq = q => sm(Math.min(1, Math.max(0, (q - .14) / .72)));
+  const reach = P => p.waitForFunction(P => Math.abs(window.Astreya.news.state().P - P) < .012, P, {timeout: 6000}).catch(() => {});          // прокрутка дошла до цели и пересчитана (P — число перевёрнутых листов)
+  const fl = []; for (const k of [.2, .5, .66, .8, 1]) { await sAt(iv.intro * k); await reach(cvr(k)); await settle(p); await p.waitForFunction(q => Math.abs(window.Astreya.news.state().f[0] - q) < .04, cvr(k), {timeout: 5000}).catch(() => {}); fl.push([k, (await st(p)).f[0]]); }
+  t(fl.every(([k, f]) => Math.abs(f - cvr(k)) < .06) && fl[0][1] === 0 && fl[4][1] === 1, 'ход от прокрутки: обложка откидывается вслед за камерой (не по порогу): угол следует за положением прокрутки', fl);
+  await sAt(iv.intro); await p.waitForTimeout(500);
+  const fq1 = []; for (const q of [.05, .3, .5, .7, .95]) { await sAt(iv.intro + q * iv.step); await reach(1 + fq(q)); await settle(p); fq1.push([q, (await st(p)).f[1]]); }
+  t(fq1.every(([q, f]) => Math.abs(f - fq(q)) < .05) && fq1[0][1] === 0 && fq1[4][1] === 1, 'ход от прокрутки: лист поворачивается вслед за прокруткой; в середине разворота (окно покоя 14 %) лист стоит неподвижно', fq1);
+  await sAt(iv.intro + 1.5 * iv.step); await reach(2.5); await settle(p); s = await st(p);
+  t(Math.abs(s.f[2] - .5) < .05 && s.f[1] === 1 && s.f[3] === 0 && s.cur >= 2, 'ход от прокрутки: следующий лист — после первого, предыдущий лежит, остальные не тронуты', s);
+  t(await p.evaluate(() => { const g = window.Astreya.news.state(); return g.hold > 0 && g.exit > 300 && document.querySelector('[data-np-stage]').offsetHeight >= g.intro + g.flip + g.hold + g.exit + innerHeight - 2; }), 'сцена: высота = вход + листание + выдержка + выход (прокрутка ничем не заблокирована, сцена кончается)', iv);
+  /* колесо: один жест — один разворот; у краёв — обычная прокрутка */
+  await p.evaluate(() => { window.__NP_SNAP = true; window.__wdp = []; document.addEventListener('wheel', e => window.__wdp.push(e.defaultPrevented), {passive: true}); });
+  await p.evaluate(() => window.Astreya.news.go(1, {instant: true})); await settle(p); await p.mouse.move(720, 450);
+  await p.mouse.wheel(0, -120); await p.waitForTimeout(250);
+  t(await p.evaluate(() => window.__wdp[window.__wdp.length - 1] === false), 'колесо: у первого разворота «вверх» не перехватывается — обычная прокрутка назад к камере');
+  await p.evaluate(() => window.Astreya.news.go(1, {instant: true})); await settle(p); await p.waitForTimeout(400);
+  for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, 100); await p.waitForTimeout(25); }
+  await p.waitForTimeout(200); t(await p.evaluate(() => window.__wdp.slice(-4).every(Boolean)), 'колесо внутри листания перехватывается (preventDefault), прокрутку ведёт плавный ход');
+  await settle(p); s = await st(p); t(s.cur === 2 && s.f[1] === 1 && s.f[2] === 0, 'колесо: серия щелчков одного жеста — ровно один разворот (разворот 4–5)', s);
+  await p.waitForTimeout(350); await p.mouse.wheel(0, 100); await settle(p); s = await st(p); t(s.cur === 3, 'колесо: следующий жест после паузы — ещё один разворот', s);
+  await p.waitForTimeout(350); await p.mouse.wheel(0, -100); await settle(p); s = await st(p); t(s.cur === 2, 'колесо: «вверх» листает назад', s);
+  t(await p.evaluate(() => Math.abs(pageYOffset - window.Astreya.news.scrollFor(2)) <= 3), 'колесо: прокрутка встала ровно на разворот (то же положение, что у кнопки «Далее»)');
+  await p.evaluate(() => window.Astreya.news.go(6, {instant: true})); await settle(p); await p.waitForTimeout(300); const y6 = await p.evaluate(() => pageYOffset);
+  await p.mouse.wheel(0, 140); await p.waitForTimeout(900);
+  t(await p.evaluate(() => window.__wdp[window.__wdp.length - 1] === false) && await p.evaluate(y => pageYOffset > y + 20, y6) && (await st(p)).cur === 6, 'колесо: у последнего разворота «вниз» не перехватывается — прокрутка идёт к выходу, страница не «залипает»', {y6, y: await p.evaluate(() => pageYOffset)});
+  /* доворот после остановки посередине поворота */
+  await p.evaluate(() => window.Astreya.news.go(1, {instant: true})); await settle(p);
+  await p.evaluate(q => { const n = window.Astreya.news, x = n.state(); window.scrollTo({top: Math.round(n.scrollFor(1) + q * x.stepPx), behavior: 'instant'}); }, .5);
+  await p.waitForTimeout(250); const mid = (await st(p)).P; await p.waitForTimeout(2800); await settle(p); s = await st(p);
+  t(mid > 1.2 && mid < 1.95 && s.cur === 2 && s.f.every(x => x === 0 || x === 1) && await p.evaluate(() => Math.abs(pageYOffset - window.Astreya.news.scrollFor(2)) <= 3), 'доворот: прокрутка остановилась посередине поворота — лист сам доворачивается до разворота, прокрутка встаёт на него', {mid, cur: s.cur, f: s.f});
+  /* выход: сцена растворяется в цвет архива, потом уезжает; кнопки под ней неактивны */
+  const ex = []; for (const k of [0, .5, 1]) { await p.evaluate(k => { const n = window.Astreya.news, x = n.state(); window.scrollTo({top: Math.round(n.scrollFor(1) + (x.flip + x.hold) + k * x.exit), behavior: 'instant'}); }, k); await p.waitForTimeout(350); ex.push(await p.evaluate(() => ({o: +getComputedStyle(document.querySelector('[data-np-exit]')).opacity, off: document.querySelector('[data-np]').classList.contains('is-exit'), pe: getComputedStyle(document.querySelector('.np-nb')).pointerEvents, sticky: Math.round(document.querySelector('[data-np-sticky]').getBoundingClientRect().top)}))); }
+  t(ex[0].o < .05 && ex[1].o > .3 && ex[1].o < .7 && ex[2].o > .97 && ex[2].off && ex[2].pe === 'none' && !ex[0].off, 'выход: после последнего разворота сцена плавно растворяется в цвет архива (не резкая кромка), под растворённой сценой кнопки неактивны', ex);
+  await p.evaluate(() => window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})); await p.waitForTimeout(300);
+  t(await p.evaluate(() => { const a = document.querySelector('.np-arch'); return !!a && a.getBoundingClientRect().height > 100 && document.documentElement.scrollWidth <= innerWidth + 1; }), 'выход: дальше — обычная страница с архивом и подпиской, прокрутка до конца работает');
+  /* клавиатура и адреса */
+  await p.evaluate(() => window.Astreya.news.go(2, {instant: true})); await settle(p); await p.focus('[data-np-step="1"]');
+  await p.keyboard.press('PageDown'); await settle(p); const kk1 = (await st(p)).cur; await p.keyboard.press('PageUp'); await settle(p); const kk2 = (await st(p)).cur;
+  await p.keyboard.press('End'); await settle(p); const kk3 = (await st(p)).cur; await p.keyboard.press('Home'); await settle(p); const kk4 = (await st(p)).cur;
+  t(kk1 === 3 && kk2 === 2 && kk3 === 6 && kk4 === 1, 'клавиатура внутри газеты (как у журнала): PageDown/PageUp листают, End — последний разворот, Home — первый', {kk1, kk2, kk3, kk4});
+  await p.evaluate(() => { document.documentElement.classList.add('lite'); }); await p.click('[data-np-step="1"]'); await settle(p);
+  t((await st(p)).cur === 2, 'лёгкий режим (html.lite): листание работает так же (как у журнала лёгкий режим пролёт и листание не отключает)');
+  await p.evaluate(() => window.Astreya.news.go(3, {instant: true})); await settle(p);
+  const inr = await p.evaluate(() => { const open = [...document.querySelectorAll('.np-face')].filter(f => !f.inert && f.getAttribute('aria-hidden') !== 'true'); return {n: open.length, pg: open.map(f => (f.querySelector('.np-pg') || {dataset: {}}).dataset.pg).sort(), hid: [...document.querySelectorAll('.np-face')].filter(f => f.inert).every(f => f.getAttribute('aria-hidden') === 'true')}; });
+  t(inr.n === 2 && inr.pg.join() === '5,6' && inr.hid, 'доступность: на развороте 6–7 (страницы 5 и 6 по порядку) закрыты от фокуса и читалок (inert + aria-hidden) все остальные страницы', inr);
+  t(await p.evaluate(() => { const d = document.querySelector('.np-dots .is-on'); return !!d && d.getAttribute('aria-current') === 'step' && document.querySelector('[data-np-pgtxt]').getAttribute('aria-live') === 'polite' && document.querySelector('[data-np-book]').getAttribute('role') === 'group'; }), 'доступность: текущая точка aria-current, индикатор страницы — aria-live, у газеты роль и подпись');
+  /* переход без перезагрузки: слушатели газеты снимаются */
+  await p.evaluate(() => window.Astreya.news.go(2, {instant: true})); await settle(p);
+  await p.evaluate(() => { const a = document.querySelector('.hdr a[href$="catalog.html"]'); a && a.click(); }); await p.waitForFunction(() => document.body.dataset.page === 'catalog', null, {timeout: 12000}).catch(() => {}); await p.waitForTimeout(800);
+  await p.evaluate(() => { document.body.dispatchEvent(new WheelEvent('wheel', {deltaY: 120, cancelable: true, bubbles: true})); window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight'})); window.scrollTo(0, 300); }); await p.waitForTimeout(500);
+  t(await p.evaluate(() => document.body.dataset.page === 'catalog' && !document.querySelector('[data-np]') && !document.documentElement.classList.contains('np-past')) && p._errs.length === 0, 'переход без перезагрузки: газета снята, слушатели отписаны (колесо, клавиши и прокрутка на другой странице не вызывают ошибок)', {errs: p._errs, page: await p.evaluate(() => document.body.dataset.page)});
+  await p.context().close();
+  /* адрес вида #newspaper/N (как #magazine/N у журнала) */
+  for (const [url, want, name] of [['news.html#newspaper/3', 3, '#newspaper/3'], ['news.html#newspaper', 1, '#newspaper'], ['news.html#magazine/2', 2, '#magazine/2']]) {
+    p = await open(url, 1440, 900); await settle(p); s = await st(p); t(s.cur === want && s.p >= .999, 'адрес ' + name + ': открывает нужный разворот (формат как у журнала)', s); await p.context().close();
+  }
+
   /* ================= ПЛАНШЕТ 1024 ================= */
   p = await open('news.html', 1024, 768); await toOpen(p); s = await st(p);
   t(await noOverflow(p) && s.cur >= 1, 'новости 1024: газета открывается, нет горизонтальной прокрутки', s); t(p._errs.length === 0, 'новости 1024: нет ошибок консоли', p._errs); await p.context().close();
@@ -159,6 +243,7 @@ const norm = s => String(s || '').replace(/[\s  ]+/g, ' ').trim();
   /* ================= ТЕЛЕФОН 390 ================= */
   p = await open('news.html', 390, 844, {ctx: {hasTouch: true, isMobile: true, deviceScaleFactor: 2}});
   s = await st(p); t(s.mode === 'single' && await noOverflow(p), 'телефон: одна страница на экран, без горизонтальной прокрутки', s);
+  t(await p.evaluate(() => /wall-m\.webp/.test(document.querySelector('.np-wall').currentSrc) && /floor-m\.webp/.test(document.querySelector('.np-floor').currentSrc)), 'телефон: стена и пол — лёгкие версии (wall-m, floor-m)');
   await p.evaluate(() => document.querySelector('[data-np-skip]').click()); await p.waitForFunction(() => window.Astreya.news.state().p >= .999, null, {timeout: 9000}).catch(() => {}); await settle(p); s = await st(p);
   t(s.p >= .999 && s.cur === 1, 'телефон: «Открыть газету» → первая страница обложки откинута', s);
   await swipe(p, -170); await settle(p); const m1 = (await st(p)).cur; await swipe(p, 170); await settle(p); const m2 = (await st(p)).cur;
@@ -180,16 +265,19 @@ const norm = s => String(s || '').replace(/[\s  ]+/g, ' ').trim();
   /* ================= «МЕНЬШЕ ДВИЖЕНИЯ» ================= */
   p = await open('news.html', 1440, 900, {ctx: {reducedMotion: 'reduce'}}); s = await st(p);
   t(s.p === 0 && s.cur === 0 && !(await p.evaluate(() => document.querySelector('[data-np]').hasAttribute('data-np-static'))) && await p.evaluate(() => getComputedStyle(document.querySelector('[data-np-skip]').closest('.np-intro')).opacity === '1'), 'системное «меньше движения» игнорируется (по просьбе владельца): газета встречает закрытой, вход с кнопкой «Открыть газету» работает как у всех', s);
-  await p.evaluate(() => document.querySelector('[data-np-step="1"]').click()); await p.waitForTimeout(40); s = await st(p);
+  await p.evaluate(() => document.querySelector('[data-np-step="1"]').click()); await p.waitForFunction(() => window.Astreya.news.state().p > .05, null, {timeout: 6000}).catch(() => {}); s = await st(p);
   const fade = await p.evaluate(() => document.querySelector('[data-np-book]').getAnimations().length);
-  t(s.cur >= 1 && s.moving && s.bend >= 1, 'системное «меньше движения» игнорируется: листание идёт пружиной с изгибом, как обычно', {s, fade});
+  const bent = await p.waitForFunction(() => window.Astreya.news.state().bend >= 1, null, {timeout: 6000}).then(() => true).catch(() => false);
+  t(s.moving && s.p > .05 && bent, 'системное «меньше движения» игнорируется: камера опускается, обложка откидывается с изгибом, как обычно (ход от прокрутки)', {s, fade, bent});
   t(!(await p.$('[data-np-nomotion], .np-nomotion, button:has-text("Без анимации")')), '«меньше движения»: кнопки «Без анимации» нет'); t(p._errs.length === 0, '«меньше движения»: нет ошибок консоли', p._errs); await p.context().close();
 
-  /* ================= БЕЗ JS: архив списком ================= */
+  /* ================= БЕЗ JS: страницы газеты подряд, ниже архив списком (как у журнала: страницы идут подряд обычными блоками) ================= */
   p = await open('news.html', 1440, 900, {ctx: {javaScriptEnabled: false}});
-  const nj = await p.evaluate(() => ({stage: getComputedStyle(document.querySelector('.np-stage')).display, items: [...document.querySelectorAll('.np-ai')].filter(e => e.offsetParent).length, links: [...document.querySelectorAll('.np-ai h3 a')].every(a => /^(\.\/)?news\/[\w-]+\.html$/.test(a.getAttribute('href'))), t: [...document.querySelectorAll('.np-ai h3')].map(h => h.textContent.trim())}));
-  t(nj.stage === 'none' && nj.items === 9 && nj.links && NEWS.every(n => nj.t.includes(n.title)), 'без JS: газета скрыта, читаемый список всех 9 материалов со ссылками на страницы статей', nj);
+  const nj = await p.evaluate(() => ({pages: [...document.querySelectorAll('.np-pg')].filter(e => e.offsetParent && e.getBoundingClientRect().height > 300).length, world: getComputedStyle(document.querySelector('.np-world')).display, items: [...document.querySelectorAll('.np-ai')].filter(e => e.offsetParent).length, links: [...document.querySelectorAll('.np-ai h3 a')].every(a => /^(\.\/)?news\/[\w-]+\.html$/.test(a.getAttribute('href'))), t: [...document.querySelectorAll('.np-ai h3')].map(h => h.textContent.trim()), anc: ['s0', 's1', 's3', 's6'].every(id => !!document.getElementById(id))}));
+  t(nj.pages === 12 && nj.world === 'none' && nj.anc && nj.items === 9 && nj.links && NEWS.every(n => nj.t.includes(n.title)), 'без JS: 12 страниц газеты подряд обычными листами (сцены и кнопок нет), якоря #s0…#s6, ниже читаемый список всех 9 материалов со ссылками на страницы статей', nj);
   t(await noOverflow(p), 'без JS: нет горизонтальной прокрутки'); await p.context().close();
+  p = await open('news.html#s3', 1440, 900, {ctx: {javaScriptEnabled: false}});
+  t(await p.evaluate(() => { const r = document.querySelector('.np-pg[data-pg="5"]').getBoundingClientRect(); return pageYOffset > 500 && r.top > -40 && r.top < 200; }), 'без JS: ссылка news.html#s3 ведёт на нужный разворот (страницу 6)'); await p.context().close();
 
   /* ================= СТРАНИЦЫ СТАТЕЙ ================= */
   for (const [w, h, touch] of [[1440, 900, false], [390, 844, true]]) {

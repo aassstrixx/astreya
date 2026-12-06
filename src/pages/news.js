@@ -3,6 +3,7 @@
    Страницы газеты собираются здесь статически (12 страниц: обложка, 5 разворотов, оборот); листы, камеру и физику листания строит js/news-paper.js.
    Без JS (и если нет CSS-3D) остаётся «Архив выпуска» — список всех материалов ссылками на отдельные страницы. */
 const S = require('../../js/shared.js');
+const {roomHTML, floorHTML} = require('../news-room.js');                 // полка, плинтус, книги, ваза, шар и ветка — настоящие объёмные предметы за столом (src/news-room.js)
 const {T, Traw} = require('../texts.js');
 const {esc, I, dparts} = S;
 
@@ -136,7 +137,8 @@ function newsPage(ctx, C, P) {
 
   const pages = [page(0, 'np-p-cover', cover, SECTION[0]), page(1, 'np-p-l np-poster-pg', promoL, SECTION[1]), page(2, 'np-p-r', promoR, SECTION[1]), page(3, 'np-p-l', novA + (nA && nB ? alsoIn([nA.id, nB.id]) : ''), SECTION[2]), page(4, 'np-p-r', novB, SECTION[2]),
     page(5, 'np-p-l', expL + (nX ? alsoIn([nX.id]) : ''), SECTION[3]), page(6, 'np-p-r', expR, SECTION[3]), page(7, 'np-p-l', eduL, SECTION[4]), page(8, 'np-p-r', eduR, SECTION[4]), page(9, 'np-p-l', regL, SECTION[5]),
-    page(10, 'np-p-r', subR, SECTION[5]), page(11, 'np-p-back', back, SECTION[6])];
+    page(10, 'np-p-r', subR, SECTION[5]), page(11, 'np-p-back', back, SECTION[6])]
+    .map((html, i) => (i === 0 ? '<a class="np-anc" id="s0" aria-hidden="true"></a>' : i % 2 ? `<a class="np-anc" id="s${(i + 1) >> 1}" aria-hidden="true"></a>` : '') + html);       // якоря #s0…#s6: без JS страницы идут подряд (css/news-paper.css), ссылки вида news.html#s3 ведут на нужный разворот; с JS якоря скрыты
 
   /* данные для чтения статьи поверх газеты (тексты и действия те же, что на отдельных страницах; безопасно для <script>: «<» экранируется) */
   const data = {arts: Object.fromEntries(news.map(n => { const c = ctaOf(ctx, C, P, n), k = Object.keys(SLOT).find(x => SLOT[x] === n.id);
@@ -156,12 +158,18 @@ function newsPage(ctx, C, P) {
     <section class="np-stage" data-np-stage aria-labelledby="np-title">
       <div class="np-sticky" data-np-sticky>
         <div class="np-world" data-np-world>
+          <div class="np-cam np-cam-fl" data-np-cams aria-hidden="true">
+            <i class="np-wao"></i>
+            <div class="np-table"><picture class="np-pic"><source media="(max-width:860px), (prefers-reduced-data:reduce)" srcset="${u('assets/news/floor-m.webp')}"><img class="np-floor" src="${u('assets/news/floor.webp')}" width="3200" height="2133" alt="" fetchpriority="high" decoding="async"></picture><i class="np-tex"></i><i class="np-light"></i></div>
+            <div class="np-wg np-wgf">${floorHTML()}</div>
+            <div class="np-rig np-rig-fl" data-np-rig2><i class="np-shd np-shd-c is-on" data-np-shd="c"></i><i class="np-shd np-shd-o" data-np-shd="o"></i></div>
+          </div>
+          <div class="np-cam np-cam-bg" data-np-cambg data-np-cams aria-hidden="true"><picture class="np-pic"><source media="(max-width:860px), (prefers-reduced-data:reduce)" srcset="${u('assets/news/wall-m.webp')}"><img class="np-wall" src="${u('assets/news/wall.webp')}" width="4000" height="1600" alt="" fetchpriority="high" decoding="async"></picture><div class="np-wg">${roomHTML()}</div></div>
+          <div class="np-cam np-cam-ped" data-np-cams aria-hidden="true"><div class="np-t3"><i class="np-leg"></i>${PED}</div></div>
+          <div class="np-cam np-cam-gl" data-np-cams aria-hidden="true"><div class="np-t3"><i class="np-gl"></i><span class="np-wl"><b style="--i:0;--sh:0.05"></b><b style="--i:1;--sh:0.07"></b><b style="--i:2;--sh:0.10"></b><b style="--i:3;--sh:0.13"></b><b style="--i:4;--sh:0.16"></b><b style="--i:5;--sh:0.18"></b><b style="--i:6;--sh:0.21"></b><b style="--i:7;--sh:0.24"></b><b style="--i:8;--sh:0.27"></b><b style="--i:9;--sh:0.29"></b><b style="--i:10;--sh:0.31"></b><b style="--i:11;--sh:0.32"></b><b style="--i:12;--sh:0.33"></b><b style="--i:13;--sh:0.34"></b><b style="--i:14;--sh:0.34"></b><b style="--i:15;--sh:0.33"></b><b style="--i:16;--sh:0.32"></b><b style="--i:17;--sh:0.31"></b><b style="--i:18;--sh:0.29"></b><b style="--i:19;--sh:0.27"></b><b style="--i:20;--sh:0.24"></b><b style="--i:21;--sh:0.21"></b><b style="--i:22;--sh:0.18"></b><b style="--i:23;--sh:0.16"></b><b style="--i:24;--sh:0.13"></b><b style="--i:25;--sh:0.10"></b><b style="--i:26;--sh:0.07"></b><b style="--i:27;--sh:0.05"></b><b style="--i:28;--sh:0.03"></b><b style="--i:29;--sh:0.02"></b><b style="--i:30;--sh:0.01"></b><b style="--i:31;--sh:0.00"></b><b style="--i:32;--sh:0.00"></b><b style="--i:33;--sh:0.01"></b><b style="--i:34;--sh:0.02"></b><b style="--i:35;--sh:0.03"></b></span></div></div>
           <div class="np-cam" data-np-cam>
-            <div class="np-table" aria-hidden="true"><i class="np-tex"></i><i class="np-light"></i></div>
-            <div class="np-t3" aria-hidden="true"><i class="np-leg"></i>${PED}<i class="np-gl"></i><span class="np-wl"><b style="--i:0;--sh:0.05"></b><b style="--i:1;--sh:0.07"></b><b style="--i:2;--sh:0.10"></b><b style="--i:3;--sh:0.13"></b><b style="--i:4;--sh:0.16"></b><b style="--i:5;--sh:0.18"></b><b style="--i:6;--sh:0.21"></b><b style="--i:7;--sh:0.24"></b><b style="--i:8;--sh:0.27"></b><b style="--i:9;--sh:0.29"></b><b style="--i:10;--sh:0.31"></b><b style="--i:11;--sh:0.32"></b><b style="--i:12;--sh:0.33"></b><b style="--i:13;--sh:0.34"></b><b style="--i:14;--sh:0.34"></b><b style="--i:15;--sh:0.33"></b><b style="--i:16;--sh:0.32"></b><b style="--i:17;--sh:0.31"></b><b style="--i:18;--sh:0.29"></b><b style="--i:19;--sh:0.27"></b><b style="--i:20;--sh:0.24"></b><b style="--i:21;--sh:0.21"></b><b style="--i:22;--sh:0.18"></b><b style="--i:23;--sh:0.16"></b><b style="--i:24;--sh:0.13"></b><b style="--i:25;--sh:0.10"></b><b style="--i:26;--sh:0.07"></b><b style="--i:27;--sh:0.05"></b><b style="--i:28;--sh:0.03"></b><b style="--i:29;--sh:0.02"></b><b style="--i:30;--sh:0.01"></b><b style="--i:31;--sh:0.00"></b><b style="--i:32;--sh:0.00"></b><b style="--i:33;--sh:0.01"></b><b style="--i:34;--sh:0.02"></b><b style="--i:35;--sh:0.03"></b></span></div>
             <div class="np-rig" data-np-rig>
-              <i class="np-shd np-shd-c is-on" data-np-shd="c" aria-hidden="true"></i><i class="np-shd np-shd-o" data-np-shd="o" aria-hidden="true"></i>
-              <div class="np-book" data-np-book></div>
+              <div class="np-book" data-np-book role="group" aria-label="${T('news.nav.paper')}"></div>
             </div>
           </div>
         </div>
@@ -175,12 +183,13 @@ function newsPage(ctx, C, P) {
         <div class="np-hud np-hud-bot" data-np-bot>
           
           <nav class="np-nav" aria-label="${T('news.nav.paper')}"><button class="np-nb" type="button" data-np-step="-1" aria-label="${T('news.nav.prev')}">${I.back}<span>${T('news.nav.prev')}</span></button>
-            <div class="np-ind" data-np-ind><span data-np-pgtxt>${T('news.sections.cover')}</span><ol class="np-dots" data-np-dots></ol></div>
+            <div class="np-ind" data-np-ind><span data-np-pgtxt aria-live="polite">${T('news.sections.cover')}</span><ol class="np-dots" data-np-dots></ol></div>
             <button class="np-nb np-nb-n" type="button" data-np-step="1" aria-label="${T('news.nav.next')}"><span>${T('news.nav.next')}</span>${I.arrow}</button></nav>
         </div>
         <aside class="np-toc" id="np-toc" data-np-toc hidden aria-label="${T('news.nav.toc.aria')}"><div class="np-toc-h"><b>${T('news.nav.toc')}</b><button type="button" data-np-tocbtn aria-label="${T('news.nav.toc.close')}">${I.close}</button></div>
           <ol>${[...secGroups.flatMap(g => g.items), ...archive].map(n => { const w = where(n); return `<li data-cat="${n.category}"><a href="${C.nurl(P, n)}" data-np-open="${n.id}" data-np-jump="${n.id}">${tag(n)}<span>${esc(n.title)}</span><em>${w ? '' + T('news.pages.pg') + ' ' + w : T('news.pages.archive')}</em></a></li>`; }).join('')}</ol></aside>
-        <div class="np-pages" data-np-pages hidden>${pages.join('\n')}</div>
+        <div class="np-pages" data-np-pages>${pages.join('\n')}</div>
+        <i class="np-exit" data-np-exit aria-hidden="true"></i>
       </div>
     </section>
     <div class="np-after" data-np-after>
