@@ -254,7 +254,7 @@
   }
   function training(c, main) {
     const wrap = $('[data-training]', main); if (!wrap || mod('timeline', main)) return;
-    const cfg = PG.training || {}, all = upcoming().slice(0, 12); if (!all.length) return;
+    const cfg = PG.training || {}, up = upcoming().slice(0, 12), past = !up.length, all = past ? (D.events || []).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(-12) : up; if (!all.length) return;          // расписание закончилось (все даты позади) — календарь не пропадает: показываем прошедшие встречи, пока в расписание не добавят новые
     const cities = (SX.cities || []), pref = K.city() || 'all', cal = cfg.cal || {};
     const sec = el('section', 'sx-mod sx-tl-sec', '<div class="wrap"><header class="sx-head"><span class="eyebrow">' + esc(cfg.eyebrow) + '</span><h2>' + esc(cfg.title) + '</h2><p class="lead">' + esc(cfg.lead) + '</p></header>' +
       '<div class="sx-tl-bar"><div class="sx-tl-city" role="group" aria-label="' + esc(cfg.cityLabel) + '"><span>' + esc(cfg.cityLabel) + '</span>' + ['all'].concat(cities).map(x => '<button type="button" class="chip' + (x === pref ? ' on' : '') + '" data-sx-city="' + esc(x) + '" aria-pressed="' + (x === pref) + '">' + esc(x === 'all' ? cfg.all : x) + '</button>').join('') + '</div></div>' +
@@ -278,6 +278,7 @@
       const next = $('[data-sx-tl-next]', sec);
       const wait = city !== 'all' && city !== 'Онлайн' && !local_.length ? '<p class="sx-tl-none">' + esc(cfg.none) + '</p><button class="btn btn-ghost btn-sm" type="button" data-sx-wait="' + esc(city) + '" data-sx="timeline-wait">' + esc(cfg.noneCta) + '</button>' : '';
       if (!first) { next.innerHTML = wait || '<p class="sx-tl-none">' + esc(cfg.none) + '</p>'; months = []; mi = 0; nearId = ''; paintCal(); return; }
+      if (past) { next.innerHTML = wait; months = monthsBetween(evs[0].date.slice(0, 7), evs[evs.length - 1].date.slice(0, 7)); nearId = ''; mi = Math.max(0, months.indexOf(first.date.slice(0, 7))); paintCal(); return; }          // все встречи позади: «ближайшей» нет, календарь открыт на месяце первой встречи расписания (её карточка выбрана в списке)
       const n = daysTo(first.date), b = B[first.b] || {};
       next.innerHTML = '<span class="sx-tl-soon">' + esc(cfg.soon) + '</span><b class="sx-tl-in">' + esc(whenText(n, cfg.in)) + '</b><p class="sx-tl-t">' + esc(first.title) + '</p><p class="sx-tl-m">' + esc(dShort(first.date)) + ' · ' + esc(first.city) + ' · ' + esc(b.name || '') + '</p>' +
         '<button class="btn btn-fill" type="button" data-sx-act="seminar" data-ref="' + esc(first.id) + '" data-sx="timeline-register">' + esc(cfg.more) + ' ' + I.arrow + '</button><p class="sx-tl-free">' + esc(cfg.free) + '</p>' + wait;
