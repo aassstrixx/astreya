@@ -22,7 +22,7 @@ const O = {label: arg('label', 'run'), q: arg('q', 'diag=1'), cpu: +arg('cpu', 1
 
 /* Инструментарий страницы (ставится до скриптов сайта; одинаков для «до» и «после»): контексты WebGL по ролям, текстуры, ImageBitmap, Blob, кадры, долгие задачи, куча */
 const INIT = `(() => {
-  const P = window.__pf = {ev: [], ctx: [], tex: {}, bmp: {made: 0, closed: 0, peak: 0, byRole: {}}, blob: {hero: {n: 0, b: 0}, fly: {n: 0, b: 0}}, fr: [], lt: [], heap: [], prog: {}};
+  const P = window.__pf = {ev: [], ctx: [], tex: {}, bmp: {made: 0, closed: 0, peak: 0, byRole: {}}, blob: {hero: {n: 0, b: 0}, fly: {n: 0, b: 0}}, fr: [], lt: [], heap: [], prog: {}, glms: {}, glcalls: []};
   const now = () => performance.now(), mark = (n, d) => P.ev.push([Math.round(now()), n, d === undefined ? '' : d]); window.__mark = mark;
   const O = ${JSON.stringify({mem: O.mem, cores: O.cores, gpu: O.gpu, flags: O.flags, grid: O.grid})};
   if (O.grid) window.__ASTREYA_GL_GRID = O.grid;
@@ -33,8 +33,8 @@ const INIT = `(() => {
   const T = r => P.tex[r] || (P.tex[r] = {live: 0, peak: 0, bytes: 0, peakBytes: 0, ups: 0});
   const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (t) {
-    const g = gc.apply(this, arguments);
-    if (g && /webgl/.test(t) && !roles.has(g)) { const r = roleOf(this); roles.set(g, r); P.ctx.push([Math.round(now()), r, t]); mark('ctx:' + r, t); P.lastCtx = P.lastCtx || {}; P.lastCtx[r] = this; (P.glByRole = P.glByRole || {})[r] = g; }
+    const tc = now(), g = gc.apply(this, arguments);
+    if (g && /webgl/.test(t) && !roles.has(g)) { const r = roleOf(this); roles.set(g, r); P.ctx.push([Math.round(tc), r, t, Math.round(now() - tc)]); mark('ctx:' + r, t); P.lastCtx = P.lastCtx || {}; P.lastCtx[r] = this; (P.glByRole = P.glByRole || {})[r] = g; }
     return g;
   };
   if (O.gpu) { const gp = WebGL2RenderingContext.prototype.getParameter, gp1 = WebGLRenderingContext.prototype.getParameter;
@@ -52,6 +52,10 @@ const INIT = `(() => {
       return tI.apply(this, arguments);
     };
     P0.linkProgram = function () { const r = roles.get(this) || 'other'; P.prog[r] = (P.prog[r] || 0) + 1; return lp.apply(this, arguments); };
+    /* время главного потока, потраченное в вызовах GL (синхронные: заливка текстур, сборка шейдеров): по ролям; записи ≥ 4 мс — со временем (для окон) */
+    ['texImage2D', 'generateMipmap', 'linkProgram', 'compileShader', 'getProgramParameter', 'getShaderParameter'].forEach(n => {
+      const o = P0[n]; P0[n] = function () { const t = performance.now(); try { return o.apply(this, arguments); } finally { const d = performance.now() - t, r = roles.get(this) || 'other', g = P.glms[r] || (P.glms[r] = {total: 0}); g[n] = (g[n] || 0) + d; g.total += d; if (d >= 4 && P.glcalls.length < 600) P.glcalls.push([Math.round(t), r, n, Math.round(d)]); } };
+    });
   }
   const cib = window.createImageBitmap;
   if (O.flags.indexOf('nobitmap') >= 0) { window.createImageBitmap = undefined; }
@@ -91,7 +95,7 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   const ev = (p) => p.evaluate(() => window.__pf);
   const WIN = (fr, a, b) => fr.filter(x => x[0] >= a && x[0] < b).map(x => x[1]);
   const dump = async (p, win) => {
-    const pf = await ev(p), out = {ctx: pf.ctx, prog: pf.prog, events: pf.ev.filter(e => !/^ctx:/.test(e[1])), tex: pf.tex, bmp: pf.bmp, blob: pf.blob, longtasks: {n: pf.lt.length, total: pf.lt.reduce((s, x) => s + x[1], 0), over200: pf.lt.filter(x => x[1] > 200).length, list: pf.lt.slice(0, 400)}, heapMB: pf.heap.length ? +(Math.max(...pf.heap.map(h => h[1])) / 1048576).toFixed(1) : null, heapEndMB: pf.heap.length ? +(pf.heap[pf.heap.length - 1][1] / 1048576).toFixed(1) : null};
+    const pf = await ev(p), out = {ctx: pf.ctx, prog: pf.prog, events: pf.ev.filter(e => !/^ctx:/.test(e[1])), tex: pf.tex, bmp: pf.bmp, blob: pf.blob, glms: pf.glms, glcalls: pf.glcalls, longtasks: {n: pf.lt.length, total: pf.lt.reduce((s, x) => s + x[1], 0), over200: pf.lt.filter(x => x[1] > 200).length, list: pf.lt.slice(0, 400)}, heapMB: pf.heap.length ? +(Math.max(...pf.heap.map(h => h[1])) / 1048576).toFixed(1) : null, heapEndMB: pf.heap.length ? +(pf.heap[pf.heap.length - 1][1] / 1048576).toFixed(1) : null};
     out.frames = {}; for (const [k, [a, b]] of Object.entries(win)) out.frames[k] = stat(WIN(pf.fr, a, b));
     return out;
   };
@@ -118,7 +122,8 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   R.afterIdle.state = await jarState(p);
   { const lt = R.afterIdle.longtasks.list, a0 = R.tHeroFirstDrawMs, b0 = a0 + O.idle * 1000, w = lt.filter(x => x[0] >= a0 - 200 && x[0] < b0);
     R.idleLT = {fromMs: a0, toMs: b0, n: w.length, totalMs: w.reduce((s, x) => s + x[1], 0), maxMs: w.reduce((m, x) => Math.max(m, x[1]), 0), over200: w.filter(x => x[1] > 200).length, over1000: w.filter(x => x[1] > 1000).length};
-    const fl = R.afterIdle.ctx.find(c => c[1] === 'fly'); R.flyCtxAfterFirstDrawMs = fl ? fl[0] - a0 : null; }
+    const fl = R.afterIdle.ctx.find(c => c[1] === 'fly'); R.flyCtxAfterFirstDrawMs = fl ? fl[0] - a0 : null;
+    const gw = R.afterIdle.glcalls.filter(c => c[0] >= a0 - 200 && c[0] < b0), by = {}; gw.forEach(c => { by[c[1]] = (by[c[1]] || 0) + c[3]; }); R.idleGLms = by; }          // мс главного потока в тяжёлых (≥ 4 мс) вызовах GL по ролям за окно покоя
   R.afterIdle.rssMB = rss(); R.rssBeforeMB = rss0;
   R.afterIdle.reqs = await p.evaluate(() => { const r = performance.getEntriesByType('resource').filter(e => /house-hall\//.test(e.name)), g = e => /\/(ff|fz|fj|ffm|fzm|fjm)\//.test(e.name) ? 'fly' : 'hero'; const o = {hero: {n: 0, kb: 0, first: 0}, fly: {n: 0, kb: 0, first: 0}}; r.forEach(e => { const k = g(e); o[k].n++; o[k].kb += Math.round((e.encodedBodySize || 0) / 1024); if (!o[k].first || e.startTime < o[k].first) o[k].first = Math.round(e.startTime); }); return o; });
 
@@ -171,6 +176,7 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   console.log(`[${O.label}] q=${O.q} cpu×${O.cpu} net=${O.net} | html.ready ${R.tReadyMs} мс, первый кадр героя ${R.tHeroFirstDrawMs} мс`);
   console.log('  контексты WebGL (мс, роль):', ai.ctx.map(c => c[0] + ' ' + c[1]).join(' | '), '| программ:', JSON.stringify(ai.prog));
   console.log('  долгие задачи (≥50 мс) за ' + O.idle + ' с покоя после первого кадра героя:', JSON.stringify(R.idleLT), '| второй движок создан через', R.flyCtxAfterFirstDrawMs, 'мс после первого кадра героя (null — не создавался)');
+  console.log('  мс главного потока в тяжёлых вызовах GL за окно покоя (по ролям):', JSON.stringify(R.idleGLms), '| всего за запуск:', JSON.stringify(Object.fromEntries(Object.entries(R.afterIdle.glms).map(([k, v]) => [k, Math.round(v.total)]))));
   console.log('  события:', ai.events.filter(e => /bench|fly|warm|gate|tier/.test(e[1])).slice(0, 12).map(e => e.join(':')).join(' | '));
   console.log('  вступление 0–' + Math.round(t0) + ' мс: ', JSON.stringify(ai.frames.intro), '\n  покой: ', JSON.stringify(ai.frames.idle));
   console.log('  запросы кадров:', JSON.stringify(ai.reqs), '| Blob:', JSON.stringify(ai.blob), '| ImageBitmap:', JSON.stringify(ai.bmp), '\n  текстуры:', JSON.stringify(ai.tex), '| куча МБ (пик/конец):', ai.heapMB, ai.heapEndMB, '| RSS браузера МБ:', ai.rssMB);

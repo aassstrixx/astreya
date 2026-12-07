@@ -17,7 +17,7 @@
      • постоянного цикла нет: пока очередь пуста, ничего не запланировано; если задачи есть, но им нельзя, проверка идёт всё реже (250 → 1000 мс), а сигналы (set) будят очередь сразу;
      • страховка: если основная сцена так и не показалась за STALL мс (нет WebGL, ошибка), условия «вступление / сцена» не соблюдаются — фон не должен простаивать вечно.
    Что должен делать «срочный» код (пользователь уже подъехал к журналу): не ставить задачу в очередь, а вызвать действие напрямую (house.js → prepareFly(true)): диспетчер для фона, а не для необходимого.
-   API: A.perf.task(fn, {id, prio, needs, step}) → {cancel()}; A.perf.set(ключ|объект, значение) — состояние от движков; A.perf.probe(имя, fn) — зонд нагрузки; A.perf.can(prio) → '' | причина; A.perf.idle(fn, timeout);
+   API: A.perf.task(fn, {id, prio, needs, step, light}) → {cancel(), pending}; A.perf.set(ключ|объект, значение) — состояние от движков; A.perf.probe(имя, fn) — зонд нагрузки; A.perf.can(prio) → '' | причина; A.perf.idle(fn, timeout);
         A.perf.intro(мс) — вступление идёт ещё столько; A.perf.state() — снимок для проверок и ?diag=1. */
 (function () {
   'use strict';
@@ -32,6 +32,7 @@
     introUntil: 0,                   // …и ещё до этого момента (performance.now)
     heroDrawn: false,                // герой нарисовал первый кадр
     noHero: false,                   // героя не будет (нет WebGL, ошибка, режим без анимации): ждать нечего
+    heroOff: false,                  // читалка уже на экране вместо героя (журнал в закреплённой сцене): работа героя больше не видимая сцена и фон не задерживает (house.js → setLive)
     lastScroll: -1e9,
     hidden: !!document.hidden
   };
@@ -41,7 +42,7 @@
 
   const veiled = () => { const sp = document.getElementById('splash'), v = document.getElementById('curtain'); return !!sp || !!(v && (v.classList.contains('in') || v.classList.contains('instant'))); };
   /* можно ли сейчас фоновой работе приоритета prio: '' — можно, иначе причина отказа */
-  function can(prio) {
+  function can(prio, light) {
     if (S.hidden) return 'hidden';
     const stalled = now() - t0 > STALL;
     if (!stalled && !S.noHero) {
@@ -49,8 +50,8 @@
       if (!S.heroDrawn) return 'hero';
     }
     if (now() - S.lastScroll < QUIET) return 'scroll';
-    const h = probes.hero ? probes.hero() : null;
-    if (h) { if (prio >= 3 && h.up > 0) return 'heroWork'; if (prio >= 4 && h.net > 0 && !stalled) return 'heroNet'; }
+    const h = probes.hero && !S.heroOff ? probes.hero() : null;
+    if (h) { if (prio >= 3 && !light && h.up > 0 && !stalled) return 'heroWork'; if (prio >= 4 && h.net > 0 && !stalled) return 'heroNet'; }
     return '';
   }
   /* свободное время: requestIdleCallback; без него (Safari) — короткий таймер, а «запас времени» считаем сами (≈ 8 мс от начала вызова) */
@@ -68,13 +69,20 @@
     armed = 0;
     if (!Q.length) return;
     const left = () => dl && dl.timeRemaining ? dl.timeRemaining() : 8;
-    let did = 0, blocked = '';
+    let did = 0, blocked = '', gated = false;
     for (let guard = 0; guard < 6 && Q.length; guard++) {
       Q.sort((a, b) => a.prio - b.prio || a.seq - b.seq);
-      const j = Q.findIndex(q => { const r = can(q.prio); if (r) { if (!blocked) blocked = r; return false; } if (q.needs) { let ok = false; try { ok = !!q.needs(); } catch (e) { ok = false; } if (!ok) { if (!blocked) blocked = 'needs'; return false; } } return true; });
+      let q = null;                                                                   // needs() может снять задачу (cancel) или поставить новую — выбираем по копии очереди
+      for (const c of Q.slice()) {
+        if (c.dead) continue;
+        const r = can(c.prio, c.light); if (r) { gated = true; if (!blocked || r === 'scroll') blocked = r; continue; }
+        if (c.needs) { let okn = false; try { okn = !!c.needs(); } catch (e) { okn = false; } if (!okn) { if (!blocked) blocked = 'needs'; continue; } }
+        q = c; break;
+      }
+      const j = q ? Q.indexOf(q) : -1;
       if (j < 0) break;
       if (did && left() < 6 && !(dl && dl.didTimeout)) { arm(16); return; }        // запаса времени не осталось: остальное — в следующий свободный промежуток
-      const q = Q[j]; Q.splice(j, 1); did++; ran++;
+      Q.splice(j, 1); did++; ran++;
       let more = false; try { more = q.fn(dl) === true && q.step; } catch (e) { more = false; }
       if (more && !q.dead) { q.seq = ++seq; Q.push(q); }
     }
@@ -82,7 +90,7 @@
     /* остались задачи, которым сейчас нельзя: прокрутка — проверим, когда она остановится; остальное — всё реже (сигналы set() будят очередь сразу) */
     if (did) backoff = 250;
     else backoff = Math.min(1000, Math.round(backoff * 1.6));
-    arm(blocked === 'scroll' ? Math.max(30, QUIET - (now() - S.lastScroll) + 20) : did ? 16 : backoff);
+    arm(blocked === 'scroll' ? Math.max(30, QUIET - (now() - S.lastScroll) + 20) : did ? 16 : gated ? backoff : 3000);          // условия самих задач (needs) меняются событиями (kick) — страховочная проверка редкая
   }
   const kick = () => { if (!Q.length) return; wakes++; backoff = 250; arm(0); };
 
@@ -93,11 +101,11 @@
     P: {SCENE: 1, NEAR: 2, TRANSITION: 3, PAGES: 4, BG: 5},
     can, idle, kick, veiled,
     probe(name, fn) { probes[name] = fn; },
-    /* фоновая задача. fn(deadline) выполняется, когда can(prio) пусто и needs() (если есть) истинно; вернула true и step — поставится снова (шаг за шагом). Задача с тем же id заменяет прежнюю */
+    /* фоновая задача. light — задача лёгкая для главного потока (только сеть: предзагрузка данных): её не задерживает работа героя по разворачиванию кадров. fn(deadline) выполняется, когда can(prio) пусто и needs() (если есть) истинно; вернула true и step — поставится снова (шаг за шагом). Задача с тем же id заменяет прежнюю */
     task(fn, o) {
       o = o || {}; const prio = o.prio || 5;
       if (o.id) for (let i = Q.length - 1; i >= 0; i--) if (Q[i].id === o.id) { Q[i].dead = true; Q.splice(i, 1); }
-      const q = {id: o.id || '', prio, fn, needs: o.needs, step: !!o.step, seq: ++seq, dead: false};
+      const q = {id: o.id || '', prio, fn, needs: o.needs, step: !!o.step, light: !!o.light, seq: ++seq, dead: false};
       Q.push(q); arm(0);
       return {cancel() { q.dead = true; const i = Q.indexOf(q); if (i >= 0) Q.splice(i, 1); }, get pending() { return Q.indexOf(q) >= 0; }};
     },
@@ -105,11 +113,11 @@
     /* состояние от движков: set('heroNet', 3) или set({heroDrawn: true, intro: false}); очередь будится, когда что-то освободилось */
     set(k, v) {
       const o = typeof k === 'object' ? k : {[k]: v}; let freed = false;
-      for (const n in o) { const prev = S[n], nv = o[n]; if (prev === nv) continue; S[n] = nv; if (n === 'heroDrawn' || n === 'noHero' ? !!nv : !nv) freed = true; }          // будим очередь, когда что-то освободилось: сцена показана, героя не будет, вступление закончилось
+      for (const n in o) { const prev = S[n], nv = o[n]; if (prev === nv) continue; S[n] = nv; if (n === 'heroDrawn' || n === 'noHero' || n === 'heroOff' ? !!nv : !nv) freed = true; }          // будим очередь, когда что-то освободилось: сцена показана, героя не будет, вступление закончилось
       if (freed && Q.length) kick();
     },
     /* вступление идёт ещё ms миллисекунд (вызывает движок героя, когда шторка поднялась и началось проявление) */
     intro(ms) { S.intro = false; S.introUntil = now() + ms; if (Q.length) arm(Math.max(0, ms) + 30); },
-    state() { return {intro: S.intro || now() < S.introUntil || veiled(), heroDrawn: S.heroDrawn, noHero: S.noHero, hero: probes.hero ? probes.hero() : null, scrolling: now() - S.lastScroll < QUIET, hidden: S.hidden, queue: Q.map(q => q.id + ':' + q.prio), gate: {3: can(3), 4: can(4), 5: can(5)}, ran, wakes, armed: !!armed}; }
+    state() { return {intro: S.intro || now() < S.introUntil || veiled(), heroDrawn: S.heroDrawn, noHero: S.noHero, heroOff: S.heroOff, hero: probes.hero ? probes.hero() : null, scrolling: now() - S.lastScroll < QUIET, hidden: S.hidden, queue: Q.map(q => q.id + ':' + q.prio), gate: {3: can(3), 4: can(4), 5: can(5)}, ran, wakes, armed: !!armed}; }
   };
 })();
