@@ -19,6 +19,8 @@
     <button data-go="catalog.html">Каталог</button><button data-go="products/dermatime-elastense.html">Товар</button><button data-go="index.html">Главная</button></div>
   <div class="grp"><label title="Розница на сайте сегодня не публикуется. Переключите, чтобы увидеть вариант «цена по запросу»"><input type="checkbox" id="gp" checked> Розница видна гостю</label>
     <button id="dev" title="Мобильный вид">Телефон</button></div>
+  <div class="grp" role="group" aria-label="Материалы концепции"><span class="lb">Материалы</span>
+    <button data-mat="demo" title="Регистрация и кабинеты: клиент, косметолог, клиника">Кабинеты</button><button data-mat="admin" title="Очередь заявок и решения менеджера">Админка</button><button data-mat="deck" title="Презентация концепции">Презентация</button></div>
   <div class="sp"></div>
   <button id="why" class="gold">Почему такой вариант</button><button id="reset">Сбросить</button>
 </header>
@@ -56,8 +58,15 @@
       <tr><td>Статусы</td><td>три: На проверке · Одобрено · Нужно уточнить; бейдж в шапке: «Розница» / «На проверке» / «Профессиональный»</td></tr></tbody></table></div>
     <p class="small mut">Тестовые цены условные и посчитаны по модели B (профессиональный −15 %, клиника −20 %, ступени за объём 5 / 10 / 15 % — как сейчас на странице «Партнёрам»). Действующий сайт в этом окне показан без изменений: прототип накладывается поверх скриптом.</p>
   </div></div></div>
+<div id="mat" class="mat" aria-hidden="true" role="dialog" aria-label="Материалы концепции">
+  <div class="mat-bar"><b id="mat-t">Материалы</b>
+    <span class="mat-tabs" role="tablist"><button data-mat="demo" role="tab">Кабинеты</button><button data-mat="admin" role="tab">Админка</button><button data-mat="deck" role="tab">Презентация</button></span>
+    <span class="sp"></span><a id="mat-open" target="_blank" rel="noopener">Открыть отдельно ↗</a><a href="../Astreya-ekosistema-klientov.pptx" download>PowerPoint ↓</a><button id="mat-x" type="button">Закрыть</button></div>
+  <iframe id="mat-f" title="Материалы концепции: демонстрация и презентация"></iframe>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="../shared/model.js"></script>
 <script src="proto.js"></script>
+<script src="materials.js"></script>
 </body>
 </html>
