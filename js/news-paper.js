@@ -1,17 +1,17 @@
 /* news-paper.js — интерактивная газета (страница «Новости», разметка — src/pages/news.js, стили — css/news-paper.css и css/news-table.css).
-   Поведение газеты — то же, что у журнала на главной (js/house.js); справа от каждого пункта — откуда он:
-   1. Сцена закреплена; прокрутка вниз — пролёт камеры к газете на столе (наклон rotateX, приближение), и обложка откидывается ВСЛЕД ЗА ПРОКРУТКОЙ (не по порогу, не пружиной по щелчку). Дальше прокрутка листает: положение прокрутки = «сколько листов
-      перевёрнуто» (P), каждый лист поворачивается вслед за ней, а посередине каждого разворота (окно покоя WIN) страница стоит неподвижно и читается (house.js: pOf, WIN). Прокрутка страницы не блокируется:
-      колесо листает по одному развороту за жест (house.js: glide + разбор жеста колеса), у первого и последнего разворота колесо — обычная прокрутка (назад к камере / вниз к архиву); полоса прокрутки, клавиши и касание — обычная прокрутка,
-      а если остановились посередине поворота, лист доворачивается до ближайшего разворота сам (house.js: snapCheck). Выход вниз: после последнего разворота сцена ≈ 70 vh растворяется в цвет «Архива выпуска» и только потом уезжает (house.js: .hr-exit).
-   2. Органы управления: «Назад/Далее», индикатор страницы (aria-live), точки, оглавление, клавиши ← → PageUp PageDown Home End (внутри газеты; ← → работают, пока газета на экране), Esc (оглавление и статья), адреса #s3 / #a-n4 / #read-n4 /
-      ?cat= и, как у журнала, #newspaper/N. Кнопки, точки, оглавление, клавиши и ссылки не листают «пружиной» — они ведут прокрутку к нужному развороту тем же плавным ходом (glide), лист поворачивается тем же способом, что и от колеса.
-      Невидимые страницы закрыты от фокуса и читалок (inert + aria-hidden), как у журнала.
-   3. Своё, чего у журнала нет, сохранено поверх: лист можно взять мышью/пальцем и вести (кромка следует за рукой; пружина по реальному времени кадра, изгиб из полос NS, тень на соседних страницах), отлип уголка на наведении, фильтр по категории,
-      чтение статьи поверх газеты (возврат на тот же разворот), подписка (прежняя форма и обработчик).
-   4. Телефон и узкое окно: одна страница, свайп; длинное прокручивается внутри страницы; обложка откидывается от прокрутки входа, страницы — свайпом/кнопками (как у журнала на телефоне; запрета прокрутки вниз, как там, нет).
-      Системное «уменьшить движение» и автоматический «лёгкий режим» анимацию не отключают (как у журнала: решение владельца); без CSS-3D остаётся список-архив (data-np-fallback), без JS — страницы подряд (css/news-paper.css).
-   5. Все слушатели window снимаются, когда страницу подменили (переход без перезагрузки): при каждой смене страницы (Astreya.initPage), как off[] у house.js. */
+   Что здесь:
+   1. Камера. Страница прокручивается как обычно; пока сцена «прилипла», прокрутка ведёт камеру: от взгляда сверху-сбоку на стол к виду на газету в упор (наклон rotateX, приближение,
+      газета разворачивается: на пороге p ≈ 0,56 обложка сама откидывается — пружиной, а не по прокрутке; назад — на p ≈ 0,38, если читатель сам не листал). Прокрутка не блокируется и страницы НЕ листает:
+      после входа сцена просто уезжает вверх к архиву, без растворения и без «выхода» (раньше: листание колесом и растворение в цвет архива — убрано по просьбе владельца).
+      «Открыть газету» мягко доезжает до конца входа.
+   2. Листание. Лист — реальный объект: пружина по реальному времени кадра (колебание с затуханием), на время движения лист собирается из полос (NS) с нарастающим углом — изгиб:
+      кромка отстаёт при движении (воздух), подтягивается при захвате рукой, отлипает на наведении у угла; затенение/блик считаются для каждой полосы от её угла к свету (слева сверху),
+      у соседних страниц — тень от поднятого листа и складка у корешка. Листают: кнопки «Назад/Далее», точки страниц, клавиши ← →, оглавление (несколько листов подряд — «веером»), щелчок по нижнему
+      углу страницы, свайп; лист можно также взять мышью/пальцем за страницу и вести (кромка следует за рукой), отпустить — лист доворачивается с той скоростью, с какой его отпустили.
+   3. Фильтр по категории (приглушает чужие материалы, показывает, на каких страницах найденное), оглавление, ссылки вида #s3 / #a-n4 / #read-n4 / #newspaper/N и прежний ?cat=.
+   4. Чтение статьи поверх газеты (возврат на тот же разворот), подсказки Стеллы (существующий помощник: data-act=asst-chip / asst-open), подписка (прежняя форма и обработчик).
+   5. Телефон и узкое окно: одна страница, свайп; длинное прокручивается внутри страницы. Системное «уменьшить движение» и автоматический «лёгкий режим» анимацию не отключают (решение владельца).
+      Без CSS-3D остаётся список-архив (data-np-fallback), без JS — страницы подряд. Все слушатели window снимаются, когда страницу подменили (переход без перезагрузки). */
 (function () {
   'use strict';
   const AT = (k, d) => window.Astreya.T(k, d);          // подписи интерфейса: правка заказчика (js/data.js → texts) или исходный текст
@@ -19,25 +19,20 @@
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [].slice.call((r || document).querySelectorAll(s));
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const easeIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  const sm = x => x * x * (3 - 2 * x);                                                // smoothstep — как ease в house.js
-  const eSoft = x => .5 * x + .5 * x * x * (3 - 2 * x);                              // листание: почти равномерно — лист успевает повернуться на виду (house.js)
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
   const NS = 9, OMEGA = 10.6, ZETA = 1.05;                // полос на лист; частота и затухание пружины листа: чуть выше критического — лист подходит к месту плавно, без отскока (≈ 0,8 с на полный поворот); пружина догоняет прокрутку и ведёт лист в руке
   const NLEAF = 6, NPAGE = 12;
-  const WIN = [.14, .86];                                 // окно поворота внутри отрезка одного разворота (остальное — страница стоит и читается): те же числа, что у журнала (house.js)
-  const COVER = [.40, .92];                               // доли входа (0 — камера высоко, 1 — над газетой), между которыми обложка откидывается вслед за прокруткой
-  const GESTURE_GAP = 130;                                // жест колеса — серия событий с паузами меньше 130 мс (house.js)
   let inst = null;
 
   function create(root) {
     const ac = new AbortController(), sig = {signal: ac.signal};
-    const stage = $('[data-np-stage]', root), sticky = $('[data-np-sticky]', root), cam = $('[data-np-cam]', root), cams = $$('[data-np-cams]', root).concat([cam]), rig2 = $('[data-np-rig2]', root), rig = $('[data-np-rig]', root), book = $('[data-np-book]', root), shdC = $('[data-np-shd="c"]', root), shdO = $('[data-np-shd="o"]', root), exitEl = $('[data-np-exit]', root);
+    const stage = $('[data-np-stage]', root), sticky = $('[data-np-sticky]', root), cam = $('[data-np-cam]', root), cams = $$('[data-np-cams]', root).concat([cam]), rig2 = $('[data-np-rig2]', root), rig = $('[data-np-rig]', root), book = $('[data-np-book]', root), shdC = $('[data-np-shd="c"]', root), shdO = $('[data-np-shd="o"]', root);
     const pageEls = $$('.np-pg', $('[data-np-pages]', root)).sort((a, b) => +a.dataset.pg - +b.dataset.pg);
     const data = JSON.parse($('#np-data').textContent);
     const reduced = matchMedia('(prefers-reduced-motion: reduce) and (min-width: 100000px)').matches;      // системная настройка «уменьшить движение» не отключает ни пролёт, ни листание (как у журнала: решение владельца)
-    const S = {mode: 'spread', pw: 500, ph: 676, p: reduced ? 1 : 0, P: 0, s: 0, cur: 0, hh: 84, filter: 'all', ov: null, drag: null, hand: false, moving: false, introDist: 1, stepPx: 400, flipDist: 0, holdDist: 0, exitDist: 0, hash: ''};
-    let leaves = [], edgeL, edgeR, sfL, sfR, raf = 0, last = 0, scrollRaf = 0, idleT = 0, snapT = 0, hashT = 0, glideRaf = 0, goal = null, glideDir = 0, sdir = 0, sY = window.pageYOffset, alive = true;
+    const S = {mode: 'spread', pw: 500, ph: 676, p: reduced ? 1 : 0, s: 0, cur: 0, hh: 84, filter: 'all', ov: null, userFlip: false, drag: null, moving: false, introDist: 1, hash: ''};
+    let leaves = [], edgeL, edgeR, sfL, sfR, raf = 0, last = 0, scrollRaf = 0, tween = 0, idleT = 0, alive = true;
     if (reduced) root.setAttribute('data-np-static', '');
     /* стол: объёмная подставка (≈ 47 слоёв) и торец стекла (36 плоскостей) — только там, где кадры при движении камеры быстрые; иначе плоская ножка и кольцо у диска (np-lo). Анимации остаются все. Замер: первые 30 кадров движения камеры, медиана дольше 30 мс */
     (function tableGuard() {
@@ -70,17 +65,8 @@
       if (mode === 'spread') book.style.fontSize = (S.pw * .0255).toFixed(2) + 'px'; else book.style.fontSize = '';
       S.introDist = reduced ? 0 : Math.max(240, Math.round(vh * 1.5));
       root.style.setProperty('--np-intro', S.introDist + 'px');
-      /* листание от прокрутки: после входа сцена продлевается на (разворотов − 1) шагов прокрутки; один шаг — полэкрана (окно покоя WIN — 28 % шага, остальное — поворот листа);
-         за последним разворотом — короткая выдержка (последняя страница не «уезжает» от дрожи пальца), затем выход: сцена растворяется в цвет архива (EXIT: ПК ≈ 70 vh, телефон ≈ 50 vh — как у журнала) */
-      S.stepPx = Math.max(240, Math.round(vh * .5));
-      S.flipDist = mode === 'spread' && !reduced ? (NLEAF - 1) * S.stepPx : 0;
-      S.holdDist = reduced ? 0 : Math.round(vh * (mode === 'spread' ? .25 : .8));
-      S.exitDist = reduced ? 0 : Math.round(vh * (mode === 'spread' ? .7 : .5));
-      root.style.setProperty('--np-flip', (S.flipDist + S.holdDist) + 'px');
-      root.style.setProperty('--np-exit', S.exitDist + 'px');
       return was !== mode;
     }
-    const scrolled = () => S.mode === 'spread' && !reduced && S.flipDist > 0;           // листает ли прокрутка (ПК); на телефоне — свайп и кнопки
 
     /* ---------- листы ---------- */
     const stepsMax = () => S.mode === 'spread' ? NLEAF : NPAGE;                        // состояний 0 … stepsMax (число перевёрнутых листов)
@@ -239,30 +225,21 @@
       if (moving) raf = requestAnimationFrame(frame); else { last = 0; settled(); }
     }
     const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
-    function settled() { S.hand = false; paintAll(true); idleT = setTimeout(prebuild, 160); updateUI(); }
+    function settled() { paintAll(true); idleT = setTimeout(prebuild, 160); updateUI(); }
     function prebuild() {                                                              // полосы для соседних листов готовим заранее: первый кадр листания без задержки
       if (!alive || S.moving) return;
       const r = leaves.filter(L => L.f >= .5).length;
       [leaves[r - 1], leaves[r]].forEach(L => { if (L && !L.strips && !S.noBend) { const t = performance.now(); ensureStrips(L); L.el.classList.remove('is-bend'); if (performance.now() - t > 80) S.slow = true; } });
     }
 
-    /* ---------- положение прокрутки ↔ состояние газеты (то же устройство, что readerT / pOf / yOfStop в house.js) ---------- */
+    /* ---------- положение прокрутки ---------- */
     const stageTop = () => stage.getBoundingClientRect().top + window.pageYOffset;
     const scrollS = () => -stage.getBoundingClientRect().top;                         // на сколько прокручена сцена (0 — её верх у верха окна)
-    const coverP = p => sm(clamp((p - COVER[0]) / (COVER[1] - COVER[0]), 0, 1));       // обложка откидывается вслед за камерой
-    /* P — «сколько листов перевёрнуто»: 0 — закрыта, 1 — обложка откинута (разворот 2–3), … NLEAF — оборот; дробное — лист в движении; в середине каждого отрезка лист стоит */
-    function leafP(s) {
-      if (s < S.introDist) return coverP(S.introDist ? s / S.introDist : 1);
-      if (!S.flipDist) return 1;
-      const q = clamp((s - S.introDist) / S.stepPx, 0, NLEAF - 1), j = Math.min(NLEAF - 2, Math.floor(q)), u = q - j;
-      return 1 + j + sm(clamp((u - WIN[0]) / (WIN[1] - WIN[0]), 0, 1));
-    }
-    /* прокрутка, при которой состояние v стоит ровно: 0 — обложка (камера на треть пути, газета закрыта), 1 — разворот 2–3 сразу после входа, дальше по шагу */
-    const sFor = v => v <= 0 ? Math.round(S.introDist * .3) : (scrolled() ? S.introDist + (v - 1) * S.stepPx : S.introDist);
-    const yFor = v => Math.round(stageTop() + sFor(v));
+    /* положение прокрутки, при котором показывается разворот s (0 — обложка: камера опущена наполовину; 1 и дальше — камера над газетой) */
+    const yFor = v => Math.round(stageTop() + (v <= 0 ? S.introDist * .45 : S.introDist + 1));
     const jump = y => window.scrollTo({top: Math.round(y), behavior: 'instant'});     // «instant» — мимо html{scroll-behavior:smooth}
 
-    /* ---------- вход и ход листов от прокрутки ---------- */
+    /* ---------- вход: камера от прокрутки ---------- */
     /* камера: наклон, приближение и сдвиг ведёт прокрутка. Сцена разложена на камеры-двойники с теми же переменными (.np-cam: пол, стена и вещи, колонна, стекло, газета) — отдельные 3D-контексты в порядке рисования: пол < стена и вещи (стоят на полу) < колонна < стекло < газета.
        Плоскости разных групп не пересекаются при сортировке по глубине (в Chrome пересечение у кромки пола стирало кусок пола, а сотня пересекающихся плоскостей в одном контексте делала кадр в разы дороже); проекция у всех одна и та же при любом положении камеры */
     const camSet = (k, v) => cams.forEach(c => c.style.setProperty(k, v)), camClr = k => cams.forEach(c => c.style.removeProperty(k)), camCls = (a, b) => cams.forEach(c => { c.classList.add(a); c.classList.remove(b); });
@@ -290,61 +267,35 @@
       if (reduced || !S.introDist) return 1;
       return clamp(scrollS() / S.introDist, 0, 1);
     }
-    /* выход: после последнего разворота (и выдержки) сцена растворяется в цвет «Архива выпуска» (--np-exit-c), потом уезжает вверх; пока она растворена, кнопки под ней нажимать нельзя (.is-exit) */
-    let lastXo = -1;
-    function exitFade(s) {
-      if (!exitEl || !S.exitDist) return;
-      const xo = sm(clamp((s - S.introDist - S.flipDist - S.holdDist) / S.exitDist, 0, 1));
-      if (Math.abs(xo - lastXo) < .004 && xo !== 0 && xo !== 1) return; lastXo = xo;
-      exitEl.style.opacity = xo.toFixed(3); const ex = xo > .4; if (ex !== root.classList.contains('is-exit')) root.classList.toggle('is-exit', ex);
-    }
-    /* лист и камера — функция прокрутки. instant — без пружины (адрес, возврат на страницу, смена размера) */
-    function drive(s, instant) {
-      if (S.hand || S.drag) return;                                                    // лист в руке или доворачивается после отпускания — прокрутка его не перебивает
-      if (!scrolled() && (S.cur > 1 || !S.introDist || s >= S.introDist)) return;      // телефон: от прокрутки откидывается только обложка во время входа; страницы — свайпом и кнопками
-      const P = leafP(s); S.P = P; let ch = false;
-      leaves.forEach(L => { const t = clamp(P - L.k, 0, 1); if (L.tf !== t) { L.tf = t; ch = true; } L.startAt = 0; if (instant) { L.f = t; L.v = 0; L.peel = L.tp = 0; } });
-      const cur = Math.round(P); if (cur !== S.cur) { S.cur = cur; curChanged(); }
-      if (instant) { paintAll(true); S.moving = false; updateUI(); } else if (ch) kick();
-    }
-    function tick(force, instant) {
+    /* конец сцены: низ экрана с газетой плавно уходит в цвет «Архива выпуска» (раньше — жёсткая линия стола и тёмного песка); --np-end 0…1 по мере того, как нижний край сцены доходит до низа окна */
+    let lastEnd = -1;
+    function endFade() { const r = stage.getBoundingClientRect(), e = clamp(1 - (r.bottom - window.innerHeight) / 300, 0, 1); if (Math.abs(e - lastEnd) > .004) { lastEnd = e; root.style.setProperty('--np-end', e.toFixed(3)); } }
+    /* камера — функция прокрутки; обложка откидывается сама, когда камера подошла, и закрывается, когда ушла (если читатель сам не листал). Страницы прокрутка не листает */
+    function tick(force) {
       if (!alive) return; if (!root.isConnected) { destroy(); return; }
-      const s = scrollS(); S.s = s; exitFade(s);
+      const s = scrollS(); S.s = s; endFade();
       const p = reduced || !S.introDist ? 1 : clamp(s / S.introDist, 0, 1);
       if (force || Math.abs(p - S.p) >= .0005 || (p !== S.p && (p === 0 || p === 1))) { S.p = p; applyCam(p); }
-      drive(s, instant);
+      if (S.drag || S.ov) return;
+      if (!S.userFlip || S.cur <= 1) {
+        if (p >= .56 && S.cur === 0) go(1, {auto: true, noHash: true});
+        else if (p <= .38 && S.cur === 1 && !S.userFlip) go(0, {auto: true, noHash: true});
+      }
     }
-    function curChanged() { updateUI(); syncInert(); hashSoon(); }
-    function hashSoon() { clearTimeout(hashT); hashT = setTimeout(() => { if (alive) writeHash(); }, 280); }
 
-    /* ---------- автоматический плавный ход: «Далее/Назад», точки, оглавление, клавиши, ссылки, «Открыть газету» (house.js: glide) ----------
-       Страницу ведёт одна кривая (rAF, по реальному времени кадра); камера и листы считаются от прокрутки так же, как при колесе, — лист поворачивается тем же способом */
-    const eIO = easeIO;                                                                // долгий ход: мягкий старт и мягкая остановка
-    function glideStop() { if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; } goal = null; }
-    function glide(y, g, o) {
-      o = o || {}; if (A.motion && A.motion.cancelSmooth) A.motion.cancelSmooth();
-      const mx = Math.max(0, document.documentElement.scrollHeight - window.innerHeight); y = Math.round(clamp(y, 0, mx));
-      const y0 = window.pageYOffset, dist = y - y0; if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; }
-      if (Math.abs(dist) < 2) { goal = null; tick(true); return; }
-      const far = Math.abs(dist) > window.innerHeight * 1.2, dur = o.dur ? o.dur : clamp(1050 + Math.abs(dist) / window.innerHeight * 330, 1200, 4200), ease = o.ease ? o.ease : far ? eIO : eSoft; let t0 = 0;
-      goal = g === undefined ? null : g; glideDir = goal === null ? 0 : Math.sign(goal - S.cur);
-      const fr = ts => {
-        glideRaf = 0; if (!alive) return; if (!t0) t0 = ts; const k = clamp((ts - t0) / dur, 0, 1);
-        window.scrollTo({top: y0 + dist * ease(k), behavior: 'instant'}); tick();
-        if (k < 1) glideRaf = requestAnimationFrame(fr); else { goal = null; window.scrollTo({top: y, behavior: 'instant'}); tick(true); }
-      };
-      glideRaf = requestAnimationFrame(fr);
+    /* ---------- листание: «Далее/Назад», точки, оглавление, клавиши, ссылки, щелчок по углу, перетаскивание ---------- */
+    const glideStop = () => { if (tween) { cancelAnimationFrame(tween); tween = 0; } };           // рука на колесе или экране — плавный доезд «Открыть газету» уступает
+    function scrollToOpen(ms) {
+      if (A.motion && A.motion.cancelSmooth) A.motion.cancelSmooth();
+      const y0 = window.pageYOffset, y1 = yFor(Math.max(1, S.cur)); if (y1 <= y0 + 2) return;
+      cancelAnimationFrame(tween); let t0 = 0; const d = ms || 1500;
+      const f = ts => { if (!alive) return; if (!t0) t0 = ts; const k = clamp((ts - t0) / d, 0, 1); window.scrollTo({top: y0 + (y1 - y0) * easeIO(k), behavior: 'instant'}); if (k < 1) tween = requestAnimationFrame(f); else tween = 0; };
+      tween = requestAnimationFrame(f);
     }
-    /* вести страницу так, чтобы газета встала на состояние v (как toState в house.js) */
-    function toState(v, o) {
-      o = o || {}; S.hand = false; const y = yFor(v);
-      if (o.instant || reduced) { glideStop(); jump(y); tick(true, true); } else glide(y, v);
-    }
-    /* переход на состояние s (0 … stepsMax). ПК — ведёт прокрутка (лист поворачивается вслед за ней); телефон — листы летят по очереди «веером» */
+    /* переход на состояние s (0 … stepsMax): листы летят по очереди «веером», каждый пружиной */
     function go(s, o) {
       o = o || {}; s = clamp(Math.round(s), 0, stepsMax()); if (S.ov && !o.keepOv) closeOv(true);
-      if (scrolled()) { toState(s, o); if (!o.noHash) hashSoon(); return; }
-      const from = S.cur; S.cur = s; S.hand = false;
+      const from = S.cur; S.cur = s; if (!o.auto) S.userFlip = true;
       const inst = o.instant || reduced;
       const fwd = s > from, ks = leaves.filter(L => (L.k < s ? 1 : 0) !== L.tf).sort((a, b) => fwd ? a.k - b.k : b.k - a.k);
       const now = performance.now();
@@ -362,17 +313,9 @@
     const spreadOf = cur => S.mode === 'spread' ? cur : (cur + 1) >> 1;                 // номер разворота (0 — обложка)
     const curFromSpread = sp => S.mode === 'spread' ? sp : (sp === 0 ? 0 : 2 * sp - 1);
     const goSpread = (sp, o) => go(curFromSpread(sp), o);
-    const step = d => { const base = goal !== null ? goal : S.cur, t = base + d; if (t < 0 || t > stepsMax()) return; go(t); };
+    const step = d => { if (d > 0 ? S.cur >= stepsMax() : S.cur <= 0) return; go(S.cur + d); };
     /* камера над газетой (после входа): адреса, статья из архива, поиск по разделу */
-    const toStageEnd = () => { glideStop(); jump(yFor(Math.max(1, S.cur))); tick(true, true); };
-    const scrollToOpen = ms => { if (scrolled()) { go(Math.max(1, S.cur)); return; } glide(yFor(Math.max(1, S.cur)), undefined, {dur: ms || 1500}); };
-    /* прокрутка остановилась посередине поворота (инерция, полоса прокрутки, касание) — лист доворачивается до ближайшего разворота сам, как при «Далее»: страница не «застревает» на полустранице (house.js: snapCheck) */
-    function snapCheck() {
-      if (!alive || glideRaf || S.hand || S.drag || S.ov || !scrolled() || window.__NP_SNAP === false) return;          // __NP_SNAP === false — только для проверок точных промежуточных положений
-      const s = scrollS(); if (s < 1 || s > S.introDist + S.flipDist + 1) return;
-      const P = leafP(s), v = clamp(sdir > 0 ? Math.ceil(P - .03) : sdir < 0 ? Math.floor(P + .03) : Math.round(P), 0, NLEAF);        // листок, оставленный посреди поворота, доворачивается туда, куда его вели: назад он не уходит
-      if (Math.abs(P - v) > .03) go(v);
-    }
+    const toStageEnd = () => { glideStop(); jump(yFor(Math.max(1, S.cur))); tick(true); };
 
     /* ---------- рука: перетаскивание листа, кромка следует за указателем ---------- */
     const spineX = () => { const r = book.getBoundingClientRect(); return S.mode === 'spread' ? r.left + r.width / 2 : r.left; };
@@ -407,7 +350,7 @@
         const ok = Math.abs(dx) > Math.abs(dy) * 1.15 && ((S.mode === 'single') || (d.z.dir > 0 ? dx < 0 : dx > 0)) && (dir > 0 ? S.cur < stepsMax() : S.cur > 0);
         if (!ok) { if (Math.abs(dy) > 10 || d.touch) S.drag = null; return; }
         d.started = true; d.dir = dir; d.L = leafFor(dir); d.g = S.mode === 'spread' ? (dir > 0 ? (d.x0 - spineX()) / S.pw : (spineX() - d.x0) / S.pw) : 1;
-        glideStop(); S.hand = true;                                                   // рука забирает лист: прокрутка и автоход его больше не ведут
+        glideStop();
         d.L.drag = true; d.L.tp = 0; d.L.startAt = 0; try { book.setPointerCapture(e.pointerId); } catch (er) {}
         root.classList.add('is-drag'); kick();
       }
@@ -425,9 +368,8 @@
       L.drag = false;
       L.v = d.dir > 0 ? clamp(vf, -6, 6) : clamp(-vf, -6, 6);
       const to = d.dir > 0 ? (flip ? S.cur + 1 : S.cur) : (flip ? S.cur - 1 : S.cur);
-      S.cur = clamp(to, 0, stepsMax()); S.hand = true;                                 // пружина доворачивает лист; прокрутка подхватит его, когда он встанет (settled)
+      S.cur = clamp(to, 0, stepsMax()); S.userFlip = true;                              // дальше обложкой от прокрутки не управляем: читатель листает сам
       leaves.forEach(X => { if (X !== L) X.tf = X.k < S.cur ? 1 : 0; }); L.tf = L.k < S.cur ? 1 : 0; if (L.tf === 1) L.v = Math.abs(L.v) * (L.v < 0 ? 0 : 1); else L.v = -Math.abs(L.v) * (L.v > 0 ? 0 : 1);
-      if (scrolled() && S.p >= .9) { const y = yFor(S.cur); if (Math.abs(y - window.pageYOffset) > 2) jump(y); }    // прокрутка встаёт на тот же разворот, чтобы колесо не «перелистало» обратно
       syncInert(); writeHash(); kick(); updateUI();
     }
     function hoverPeel(e) {                                                            // у нижнего угла страницы кромка приподнимается: «можно взять»
@@ -463,7 +405,7 @@
       const a = data.arts[id]; if (!a) return; o = o || {};
       if (!a.sp) { openArticle(id); return; }
       const sp = a.sp, was = spreadOf(S.cur);
-      if (!scrolled() && S.p < .98) toStageEnd();
+      if (S.p < .98) toStageEnd();
       goSpread(sp, {instant: o.instant});
       setTimeout(() => { $$('.np-art[data-id="' + id + '"]', book).forEach(x => { x.classList.remove('is-pulse'); void x.offsetWidth; x.classList.add('is-pulse'); }); }, o.instant ? 50 : (was === sp ? 30 : 1300));
     }
@@ -553,63 +495,25 @@
     window.addEventListener('pointerup', onUp, sig); window.addEventListener('pointercancel', onUp, sig);
     book.addEventListener('pointerleave', () => { if (!S.drag && leaves.some(L => L.tp)) { leaves.forEach(L => { L.tp = 0; }); kick(); } }, sig);
     function onScroll() {
-      const yy = window.pageYOffset; if (Math.abs(yy - sY) > 1) sdir = yy > sY ? 1 : -1; sY = yy;
-      if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; tick(); });
-      clearTimeout(snapT); snapT = setTimeout(snapCheck, 170);
+      if (scrollRaf) return; scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; tick(); });
     }
     window.addEventListener('scroll', onScroll, {signal: ac.signal, passive: true});
     /* шапка прозрачная, пока на экране стол; когда сцена ушла вверх — обычная (html.np-past) */
     const hdrMode = () => document.documentElement.classList.toggle('np-past', stage.getBoundingClientRect().bottom < S.hh + 10);
     window.addEventListener('scroll', hdrMode, {signal: ac.signal, passive: true}); window.addEventListener('resize', hdrMode, {signal: ac.signal}); hdrMode();
     window.addEventListener('resize', () => { if (!root.isConnected) { destroy(); return; } clearTimeout(S.rt); S.rt = setTimeout(relayout, 120); }, sig);
-    /* колесо в газете ведёт листы вслед за рукой тем же ходом, что «Далее»/«Назад» (house.js: жест колеса): один жест — один разворот; жест — серия событий с паузами меньше 130 мс (щелчки подряд, инерция трекпада);
-       пока лист идёт, события гасятся; следующий разворот — после паузы и после остановки листа; смена направления — всегда новый жест (хвост инерции знак не меняет). Край газеты (первый разворот вверх, последний вниз), камера
-       на входе, выход и всё, что вне диапазона листания, — обычная прокрутка: колесо не перехватывается, страница не «залипает» */
-    const wg = {t: 0, fired: false, dir: 0, rc: 0};
-    window.addEventListener('wheel', e => {
-      if (!alive) return; if (!root.isConnected) { destroy(); return; }
-      if (e.ctrlKey || e.defaultPrevented || !scrolled() || S.ov || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      if (e.target.closest && e.target.closest('.np-toc, .np-ov')) return;            // над оглавлением и статьёй колесо принадлежит им
-      const s = scrollS(); if (s < S.introDist - 2 || s > S.introDist + S.flipDist + 2) return;
-      let dy = e.deltaY; if (e.deltaMode === 1) dy *= 34; else if (e.deltaMode === 2) dy *= window.innerHeight;
-      if (!dy) return;
-      const dir = dy > 0 ? 1 : -1, base = goal !== null ? goal : S.cur, now = performance.now();
-      if ((dir > 0 && base >= NLEAF) || (dir < 0 && base <= 1)) return;                // край газеты — обычная прокрутка (вверх с первого разворота — назад к камере)
-      if (Math.abs(dy) < 3) {                                                          // хвост инерции трекпада — шум: пока жест или лист идёт, гасим, в покое не трогаем
-        if (glideRaf || now - wg.t < 450) { e.preventDefault(); e.__npStep = true; }
-        return;
-      }
-      e.preventDefault(); e.__npStep = true;
-      if (A.motion && A.motion.cancelSmooth) A.motion.cancelSmooth();
-      const fresh = now - wg.t > GESTURE_GAP;
-      const opp = wg.dir !== 0 && dir !== wg.dir; wg.rc = opp ? wg.rc + 1 : 0;
-      const rev = opp && !fresh && (Math.abs(dy) >= 6 || wg.rc >= 2);                  // «вверх» после «вниз» — это рука, а не хвост: листаем назад сразу, от текущей цели
-      if (fresh || rev) { wg.fired = false; wg.dir = dir; wg.rc = 0; } else if (!wg.dir) wg.dir = dir;
-      wg.t = now;
-      if (wg.fired && !fresh && !rev) return;                                          // этот жест уже листнул разворот
-      if (glideRaf && (glideDir === 0 || dir === glideDir)) return;                    // лист идёт в ту же сторону — ждём его конца; в обратную — разворачиваем сразу
-      wg.fired = true; step(dir);
-    }, {capture: true, passive: false, signal: ac.signal});
-    window.addEventListener('wheel', e => { if (!e.__npStep) glideStop(); }, {passive: true, signal: ac.signal});          // рука на колесе — автоход уступает (кроме колеса, которым листают: оно само запускает следующий ход)
+    window.addEventListener('wheel', glideStop, {passive: true, signal: ac.signal});          // рука на колесе — плавный доезд уступает
     window.addEventListener('touchstart', glideStop, {passive: true, signal: ac.signal});
     window.addEventListener('pointerdown', e => { if (e.target === document.documentElement) glideStop(); }, sig);        // полоса прокрутки
-    /* клавиши: ← → — пока газета на экране; PageUp/PageDown/Home/End — внутри газеты (как у журнала: ←/→/PageUp/PageDown листают, Home — первый разворот, End — последний); Esc — оглавление и статья.
-       Клавиши прокрутки вне газеты прерывают автоход */
+    /* клавиши: ← → — пока газета на экране; Esc — оглавление и статья */
     window.addEventListener('keydown', e => {
       if (!root.isConnected) { destroy(); return; }
-      if (glideRaf && /^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key) && !(e.target && e.target.closest && e.target.closest('[data-np]'))) glideStop();
       if (e.key === 'Escape') { if (S.ov) { e.preventDefault(); closeOv(); } else if (!$('[data-np-toc]', root).hidden) { toc(false); $('.np-tocbtn', root).focus(); } return; }
       if (S.ov || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const t = e.target; if (t && t.closest && t.closest('input,textarea,select,[contenteditable],.np-toc')) return;
-      const inside = !!(t && t.closest && t.closest('[data-np]')) && t !== document.body;
-      const arrows = e.key === 'ArrowLeft' || e.key === 'ArrowRight', paging = /^(PageUp|PageDown|Home|End)$/.test(e.key);
-      if (!arrows && !(paging && inside)) return;
-      const r = stage.getBoundingClientRect(); if (arrows && !inside && (S.p < .9 || r.bottom < window.innerHeight * .35 || r.top > window.innerHeight * .5)) return;      // газета должна быть на экране
-      e.preventDefault();
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') step(1);
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') step(-1);
-      else if (e.key === 'Home') go(S.mode === 'spread' ? 1 : 0);
-      else go(stepsMax());
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const r = stage.getBoundingClientRect(); if (S.p < .9 || r.bottom < window.innerHeight * .35 || r.top > window.innerHeight * .5) return;      // газета должна быть на экране
+      e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1);
     }, sig);
     window.addEventListener('hashchange', () => { if (root.isConnected) applyHash(true); }, sig);
     window.addEventListener('popstate', () => { if (root.isConnected) applyHash(true); }, sig);
@@ -621,10 +525,10 @@
     /* ---------- адрес: #s3 · #a-n4 · #read-n4 · #newspaper/N (как #magazine/N у журнала) · ?cat= ---------- */
     function applyHash(live) {
       const h = location.hash || ''; let m;
-      if ((m = /^#read-(\w+)$/.exec(h)) && data.arts[m[1]]) { const a = data.arts[m[1]]; if (a.sp) goSpread(a.sp, {instant: true, noHash: true}); else if (S.p < 1) toStageEnd(); if (S.ov !== m[1]) openArticle(m[1]); return true; }
+      if ((m = /^#read-(\w+)$/.exec(h)) && data.arts[m[1]]) { if (S.p < 1) { toStageEnd(); S.p = 1; applyCam(1); } const a = data.arts[m[1]]; if (a.sp) goSpread(a.sp, {instant: true, noHash: true}); if (S.ov !== m[1]) openArticle(m[1]); return true; }
       if ((m = /^#a-(\w+)$/.exec(h)) && data.arts[m[1]]) { jumpTo(m[1], {instant: !live}); return true; }
-      if ((m = /^#s(\d)$/.exec(h)) && +m[1] <= NLEAF) { goSpread(+m[1], {instant: !live, noHash: true}); S.hash = h; return true; }
-      if ((m = /^#(?:newspaper|magazine)(?:\/(\d+))?$/.exec(h))) { const v = clamp(m[1] === undefined ? 1 : parseInt(m[1], 10), 0, NLEAF); goSpread(v, {instant: !live}); return true; }
+      if ((m = /^#s(\d)$/.exec(h)) && +m[1] <= NLEAF) { if (S.p < 1) { toStageEnd(); S.p = 1; applyCam(1); } goSpread(+m[1], {instant: !live, noHash: true}); S.hash = h; return true; }
+      if ((m = /^#(?:newspaper|magazine)(?:\/(\d+))?$/.exec(h))) { const v = clamp(m[1] === undefined ? 1 : parseInt(m[1], 10), 0, NLEAF); if (S.p < 1) { toStageEnd(); S.p = 1; applyCam(1); } goSpread(v, {instant: !live}); return true; }
       return false;
     }
 
@@ -653,15 +557,14 @@
 
     function relayout() {
       if (!alive) return;
-      const keep = S.cur, rest = !glideRaf && !S.hand && leaves.every(L => L.f === 0 || L.f === 1), wasScrolled = scrolled(), changed = measure();
+      const changed = measure();
       if (changed) { const sp = S.mode === 'spread' ? (S.cur + 1) >> 1 : S.cur; S.cur = S.mode === 'spread' ? clamp(sp, 0, NLEAF) : (sp === 0 ? 0 : 2 * sp - 1); build(); rebuildDots(); }
       else { leaves.forEach(L => { if (L.strips) dropStrips(L); }); paintAll(true); }
       fitPages();
-      if (scrolled() && rest && !changed && wasScrolled && keep >= 1 && S.p >= .999) { const y = yFor(keep); if (Math.abs(y - window.pageYOffset) > 2) jump(y); }      // высота окна изменилась — шаг прокрутки другой: остаёмся на том же развороте
-      S.p = progress(); applyCam(S.p); tick(true, true); updateUI();
+      S.p = progress(); applyCam(S.p); tick(true); updateUI();
     }
     function destroy() {
-      alive = false; ac.abort(); cancelAnimationFrame(raf); cancelAnimationFrame(glideRaf); cancelAnimationFrame(scrollRaf); clearTimeout(idleT); clearTimeout(S.rt); clearTimeout(snapT); clearTimeout(hashT);
+      alive = false; ac.abort(); cancelAnimationFrame(raf); cancelAnimationFrame(tween); cancelAnimationFrame(scrollRaf); clearTimeout(idleT); clearTimeout(S.rt);
       document.body.classList.remove('np-reading'); document.documentElement.classList.remove('np-past'); if (inst && inst.root === root) inst = null;
     }
 
@@ -669,13 +572,13 @@
     measure(); build(); rebuildDots(); fitPages();
     const cat0 = new URLSearchParams(location.search).get('cat');
     const hashed = applyHash(false);
-    S.p = progress(); applyCam(S.p); tick(true, true);
-    if (!scrolled() && S.cur === 0 && S.p >= .999 && !hashed) go(1, {noHash: true, instant: true});          // телефон/без входа: камера уже над газетой — обложка откинута
+    S.p = progress(); applyCam(S.p);
+    if (S.p >= .56 && S.cur === 0 && !hashed) go(1, {auto: true, noHash: true, instant: true});          // камера уже над газетой (без входа или возврат на страницу) — обложка откинута
     if (cat0 && $('[data-np-cat="' + cat0 + '"]', root)) setFilter(cat0, {keep: false, hash: false}); else setFilter('all', {hash: false});
     updateUI(); syncInert(true);
     const lazy = () => { if (!alive) return; fitPages(); paintAll(true); };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(lazy);
-    return {root, destroy, go, goSpread, step, setFilter, openArticle, closeOv, state: () => ({sdir, mode: S.mode, cur: S.cur, p: S.p, P: S.P, s: S.s, filter: S.filter, ov: S.ov, pw: S.pw, ph: S.ph, moving: S.moving || !!glideRaf, glide: !!glideRaf, stepPx: S.stepPx, intro: S.introDist, flip: S.flipDist, hold: S.holdDist, exit: S.exitDist, bend: leaves.filter(L => L.el.classList.contains('is-bend')).length, f: leaves.map(L => +L.f.toFixed(3))}), leaves: () => leaves, relayout, scrollFor: yFor};
+    return {root, destroy, go, goSpread, step, setFilter, openArticle, closeOv, state: () => ({mode: S.mode, cur: S.cur, p: S.p, s: S.s, filter: S.filter, ov: S.ov, pw: S.pw, ph: S.ph, moving: S.moving, intro: S.introDist, bend: leaves.filter(L => L.el.classList.contains('is-bend')).length, f: leaves.map(L => +L.f.toFixed(3))}), leaves: () => leaves, relayout, scrollFor: yFor};
   }
 
   function init() {

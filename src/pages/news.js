@@ -191,7 +191,6 @@ function newsPage(ctx, C, P) {
         <aside class="np-toc" id="np-toc" data-np-toc hidden aria-label="${T('news.nav.toc.aria')}"><div class="np-toc-h"><b>${T('news.nav.toc')}</b><button type="button" data-np-tocbtn aria-label="${T('news.nav.toc.close')}">${I.close}</button></div>
           <ol>${[...secGroups.flatMap(g => g.items), ...archive].map(n => { const w = where(n); return `<li data-cat="${n.category}"><a href="${C.nurl(P, n)}" data-np-open="${n.id}" data-np-jump="${n.id}">${tag(n)}<span>${esc(n.title)}</span><em>${w ? '' + T('news.pages.pg') + ' ' + w : T('news.pages.archive')}</em></a></li>`; }).join('')}</ol></aside>
         <div class="np-pages" data-np-pages>${pages.join('\n')}</div>
-        <i class="np-exit" data-np-exit aria-hidden="true"></i>
       </div>
     </section>
     <div class="np-after" data-np-after>
