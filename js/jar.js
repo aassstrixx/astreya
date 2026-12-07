@@ -142,21 +142,52 @@
     } catch (e) { /* — */ }
     return probeRes;
   }
-  const TIER_WHY = [];
-  const TIER = (() => {
-    try {
-      const q = /[?&]tier=(high|mid|low)\b/.exec(location.search); if (q) { TIER_WHY.push('?tier'); return q[1]; }
-      if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 520) { TIER_WHY.push('телефон'); return 'high'; }          // телефон идёт своим профилем (PHONE / портретный кадр), класс устройства его не меняет
-      const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
-      const gpu = glProbe().gpu;
-      const soft = /swiftshader|llvmpipe|softpipe|software|microsoft basic/i.test(gpu), weakIntel = /intel/i.test(gpu) && /hd graphics|uhd/i.test(gpu), igpu = /intel|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(gpu) && !/rtx|gtx|arc a|radeon (rx|pro)/i.test(gpu);
-      TIER_WHY.push('cores' + cores, 'mem' + mem, gpu.slice(0, 40) || 'gpu?');
-      if (soft || (weakIntel && cores <= 4)) return 'low';          // Intel HD/UHD с 8 потоками остаётся mid: класс low на ноутбуке владельца (UHD, 8 ядер) дал заметно худшую картинку прокрутки (холст ≤ 1,1 млн, кромки в 7 шагов с самого начала, окно ±3) — кадры рвались сильнее, чем в mid
-      if (cores <= 4 || mem <= 4 || (igpu && cores < 6)) return 'mid';          // встроенная графика с ≥ 6 потоками и ≥ 8 ГБ — high: замер владельца (ноутбук Intel UHD, 8 потоков): на ?tier=mid картинка мылилась и лагала сильнее, чем на ?tier=high (меньший холст, окно ±4, заливка раз в 50 мс, «взмах» по копиям); регулятор нагрузки подстрахует и в high
-    } catch (e) { /* — */ }
-    return 'high';
+  /* ПРОФИЛЬ УСТРОЙСТВА (PERFORMANCE-V2, этап 3). Раньше «мощное устройство» (RICH, а с ним и хранение всех 49 ключей пролёта в видеопамяти, ≈ 0,5–1 ГБ) определялось в том числе через deviceMemory ≥ 8, но браузер
+     не показывает больше 8, и «8» говорят и ноутбуки со встроенной графикой, и флагманские телефоны. Теперь четыре независимые величины:
+       cpu    — вычислительная производительность: по числу логических процессоров (weak ≤ 4, mid 5–7, strong ≥ 8);
+       gpu    — тип графического адаптера по строке WEBGL_debug_renderer_info: discrete / integrated / mobile / software / unknown (по умолчанию — unknown: неизвестное считается небезопасным);
+       mem    — доступная информация о памяти: deviceMemory (null — браузер не сообщает: Safari, Firefox);
+       vramMB — допустимая нагрузка на видеопамять = бюджет текстур страницы; из него следует режим хранения кадров (allres: все ключи пролёта лежат целиком — только с бюджетом ≥ 1000 МБ).
+     Intel Iris Xe / UHD / HD, AMD Radeon Graphics / Vega, Apple, мобильные Mali / Adreno / Apple GPU, программный рендер и неизвестная графика НЕ считаются дискретными: для них — окно кадров (RES), а не все 49.
+     Класс tier (high/mid/low: размер холста, окно, пороги) определяется как раньше — он настроен по замерам владельца на ноутбуке Intel UHD; изменился только допуск к режиму «все кадры целиком».
+     Принудительно (?tier=high|mid|low) — как раньше: ?tier=high включает и режим «все кадры» (если память ≥ 8 ГБ), чтобы его можно было проверить на своём компьютере. */
+  function gpuKind(g) {
+    g = String(g || ''); if (!g) return 'unknown';
+    if (/swiftshader|llvmpipe|softpipe|lavapipe|software|microsoft basic|basic render/i.test(g)) return 'software';
+    if (/mali|adreno|powervr|videocore|tegra|xclipse|immortalis|maleoon|apple gpu|qualcomm|snapdragon/i.test(g)) return 'mobile';
+    if (/geforce\s*(mx|gt\s?\d)|quadro\s*(nvs|p?[1-4]\d{2}\b)/i.test(g)) return 'integrated';                                // видеокарты начального уровня (MX, GT 7xx/10xx): ведут себя как встроенная графика
+    if (/nvidia|geforce|quadro|titan|tesla|rtx|gtx/i.test(g)) return 'discrete';
+    if (/radeon\s*(\(tm\)\s*)?(rx|pro|vii|r[579]\b|hd\s?\d{4})|firepro|amd.*\b(rx|w[5-7]\d{3})\b|radeon\s*\(tm\)\s*rx/i.test(g)) return 'discrete';
+    if (/intel.*\barc\b.*\b[ab]\d{3}\b/i.test(g)) return 'discrete';                                                           // Arc A/B-серии; «Intel Arc Graphics» без номера — встроенная графика Core Ultra
+    if (/intel|uhd|iris|hd graphics|vega|radeon|apple|ati\b|amd/i.test(g)) return 'integrated';
+    return 'unknown';
+  }
+  function deviceProfile(inp) {
+    const why = [], q = /[?&]tier=(high|mid|low)\b/.exec(inp.search || ''), cores = inp.cores || 4, mem = inp.mem || null, gpu = inp.gpu || '';
+    const kind = gpuKind(gpu), cpu = cores <= 4 ? 'weak' : cores < 8 ? 'mid' : 'strong';
+    let tier = 'high', forced = false;
+    if (q) { tier = q[1]; forced = true; why.push('?tier'); }
+    else if (inp.phone) why.push('телефон');          // телефон идёт своим профилем (PHONE / портретный кадр), класс устройства его не меняет
+    else {
+      const soft = kind === 'software', weakIntel = /intel/i.test(gpu) && /hd graphics|uhd/i.test(gpu), igpu = /intel|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(gpu) && !/rtx|gtx|arc a|radeon (rx|pro)/i.test(gpu);
+      why.push('cores' + cores, 'mem' + (mem || '?'), gpu.slice(0, 40) || 'gpu?');
+      if (soft || (weakIntel && cores <= 4)) tier = 'low';          // Intel HD/UHD с 8 потоками остаётся mid: класс low на ноутбуке владельца (UHD, 8 ядер) дал заметно худшую картинку прокрутки (холст ≤ 1,1 млн, кромки в 7 шагов с самого начала, окно ±3) — кадры рвались сильнее, чем в mid
+      else if (cores <= 4 || (mem !== null && mem <= 4) || (igpu && cores < 6)) tier = 'mid';          // встроенная графика с ≥ 6 потоками и ≥ 8 ГБ — high: замер владельца (ноутбук Intel UHD, 8 потоков): на ?tier=mid картинка мылилась и лагала сильнее, чем на ?tier=high (меньший холст, окно ±4, заливка раз в 50 мс, «взмах» по копиям); регулятор нагрузки подстрахует и в high
+    }
+    /* допустимая нагрузка на видеопамять, МБ: дискретная видеокарта при ≥ 8 ГБ ОЗУ и ≥ 6 потоках — 1100; без этих условий — 500; встроенная — 380 (260 при малой/неизвестной памяти); мобильная, программная и неизвестная — 260 */
+    let vramMB = kind === 'discrete' ? (mem !== null && mem >= 8 && cores >= 6 ? 1100 : 500) : kind === 'integrated' ? (mem !== null && mem >= 8 ? 380 : 260) : 260;
+    if (forced && tier === 'high') vramMB = (mem || 4) >= 8 ? 1100 : 500;          // ?tier=high — проверка режима «все кадры» на любом компьютере (как раньше: при памяти ≥ 8 ГБ)
+    if (tier !== 'high' && vramMB > 500) vramMB = 500;                                    // класс mid/low никогда не держит все кадры
+    return {tier, forced, cpu, cores, gpuKind: kind, gpu, mem, vramMB, rich: tier === 'high' && vramMB >= 1000 && !inp.noRich, why};
+  }
+  A.deviceProfile = deviceProfile;          // чистая функция: для проверок (tools/check-perf-v2.js) и разбора
+  const DEV = (() => {
+    const phone = (() => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 520; } catch (e) { return false; } })();
+    try { return deviceProfile({search: location.search, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, gpu: glProbe().gpu, phone, noRich: phone && !/[?&]tier=high\b/.test(location.search)}); }          // телефон: мобильная графика не бывает «мощной» (раньше флагман с 8 ГБ получал все 49 ключей в видеопамяти — страницы убивались iOS/Android по памяти)
+    catch (e) { return {tier: 'high', forced: false, cpu: 'mid', cores: 4, gpuKind: 'unknown', gpu: '', mem: null, vramMB: 260, rich: false, why: ['ошибка определения']}; }
   })();
-  A.tier = TIER; if (A.bc) A.bc('tier', TIER + ' ' + TIER_WHY.join(' '));
+  const TIER = DEV.tier, TIER_WHY = DEV.why;
+  A.tier = TIER; A.device = DEV; if (A.bc) A.bc('tier', TIER + ' ' + TIER_WHY.join(' ') + ' | ' + DEV.gpuKind + ' vram' + DEV.vramMB + (DEV.rich ? ' ALLRES' : ' окно'));
   const WEAK = TIER !== 'high';             // ПК и ноутбуки класса mid/low
   /* ЧАСТОТА ЭКРАНА. Цель регулятора нагрузки — кадр 16,7 мс (60 к/с) и на 60 Гц, и на 144 Гц. Раньше, если «лучший» кадр движка был ≥ 28 мс, цель молча становилась 33 мс (будто экран 30 Гц): слабый ноутбук, тянущий 25–35 к/с,
      считался «в норме», и холст не снижался (в замере с замедлением процессора ×6 регулятор не срабатывал совсем). Теперь экран 30 Гц признаётся (A.dispSlow), только если три замера по 40 кадров requestAnimationFrame
@@ -192,19 +223,34 @@
   const UP_GAP_FW = 60;      // мощный ПК: пролёт, пока листают героя — одна заливка ключа не чаще раза в 60 мс (49 ключей ≈ 3 с вместо пачки за 0,7 с)
   const UP_GAP_H = 18;       // мощный ПК: в движении тяжёлая заливка в видеопамять — не чаще раза в 18 мс (раньше — в каждом кадре: на первом заходе, пока ключи ещё заливаются, это давало рваные кадры и на 144 Гц)
   const UP_GAP_W = 50, FAST_ON_W = 16, FAST_OFF_W = 6;      // слабый ПК: загрузка в видеопамять в движении — не чаще раза в 50 мс; «взмах» начинается с 16 ключей/с (на мощном — с 30)
-  const LANES = [14, 8];      // запросов одновременно: [компьютер, телефон] (HTTP/2)
+  /* НАСТРОЙКА ПАРАЛЛЕЛИЗМА И СТАРТОВОГО КАЧЕСТВА — один объект (PERFORMANCE-V2, этапы 4 и 7). Числа — стартовые, для испытаний на реальных компьютерах; менять здесь, а не по коду.
+       lanes     — сетевых запросов одновременно у движка (раньше 14 на ПК и 8 на телефоне при HTTP/2: на слабом ноутбуке десятки ответов разом = десятки Blob и разворачиваний в одном потоке);
+       decoders  — одновременных разворачиваний ключа в ImageBitmap → текстуру (раньше 3 на ПК и 2 на телефоне); lowDec — то же для уменьшенных копий (малы, идут в стороне);
+       preload   — запросов, пока второй движок только предзагружает данные (без WebGL): пока основная сцена ещё что-то качает — половина (но не меньше 1); upq — сколько развёрнутых кадров ждут заливки в видеопамять
+                   (больше — копятся ImageBitmap и память);
+       res       — стартовый масштаб холста, который включается с началом движения (в покое холст по-прежнему полный: restoreQ возвращает 1,0); edge — шаги уточнения кромок (1 — сразу 7);
+       govSlow   — сколько подряд медленных кадров движения нужно регулятору нагрузки, чтобы шагнуть ниже (раньше везде 24 — на слабом ноутбуке это ≈ 1,5 с рывков до первой реакции).
+     ?perf=lanes:6,dec:2,low:1,pre:3,upq:4,res:0.85,gov:12 — переопределение для замеров (только для текущего профиля). */
+  const CFG = {
+    pc: {high: {lanes: 8, decoders: 3, lowDec: 2, preload: 4, upq: 6, res: 1, edge: 0, govSlow: 24},
+         mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 2, upq: 3, res: 0.9, edge: 0, govSlow: 16},
+         low:  {lanes: 2, decoders: 1, lowDec: 1, preload: 1, upq: 2, res: 0.82, edge: 1, govSlow: 12}},
+    phone: {lanes: 8, decoders: 2, lowDec: 1, preload: 4, upq: 2, res: 1, edge: 0, govSlow: 12},          // телефон — как было (LANES[1] = 8, DECODERS_P = 2): класс устройства его не меняет
+    grow: {start: 3, step: 4, everyMs: 220}                                                                // пролёт после активации: окно ключей в видеопамяти растёт от ±3 шагами по 4 (раз в 220 мс простоя), а не заливается разом
+  };
+  (function () { const m = /[?&]perf=([\w:.,]+)/.exec(location.search); if (!m) return; const o = {}; m[1].split(',').forEach(kv => { const a = kv.split(':'); o[a[0]] = parseFloat(a[1]); });
+    const set = (c, k, n) => { if (isFinite(o[n])) c[k] = o[n]; }; [CFG.pc[TIER], CFG.phone].forEach(c => { set(c, 'lanes', 'lanes'); set(c, 'decoders', 'dec'); set(c, 'lowDec', 'low'); set(c, 'preload', 'pre'); set(c, 'upq', 'upq'); set(c, 'res', 'res'); set(c, 'govSlow', 'gov'); }); })();
+  const PROF = portrait => portrait ? CFG.phone : CFG.pc[TIER];
   const RES = [TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 5, A.lite ? 1 : 3];         // сколько ключевых кадров по обе стороны от положения держим в видеопамяти: [компьютер, телефон]
   const K1 = 12;                              // телефон, пролёт: столько первых ключей грузится и во время прокрутки героя, остальные — в паузах (и сразу, как читалка входит в сцену)
-  const DECODERS = 3, DECODERS_P = 2;         // одновременных разворачиваний картинок в текстуры
   /* уменьшенные копии всех кадров (всегда в видеопамяти; во взмах картинка идёт по ним): ширина цвета, высота цвета, ширина и высота глубины (0 — глубина в натуральном размере: тогда полный кадр берёт её же и держит только цвет), ширина спрайта баночки.
      Они должны быть почти неотличимы от полных кадров (мелкие копии давали «мыло» и ступеньки на кромках): на мощных устройствах (≥ 8 ГБ памяти) цвет 1280×720 и глубина целиком (≈ 350 МБ), иначе 960×540 и глубина 640×360 (≈ 180 МБ); телефон — 450×800 / 540×960 */
-  /* «Мощное устройство» (RICH): раньше — любое с deviceMemory ≥ 8. Но браузеры не показывают больше 8, поэтому «8» говорят и слабые ноутбуки с 8 ГБ и встроенной графикой (диагностика владельца: Intel UHD, dm8):
-     для них включался профиль мощного ПК — уменьшенные копии героя 1280×720 с глубиной целиком (≈ 350 МБ) и ВСЕ 49 ключей пролёта в видеопамяти (≈ 500 МБ; в журнале «f49» уже на 15-й секунде) — на первом заходе всё это заливалось
-     в видеопамять во время прокрутки: рваная картинка, пока заливка не закончится. Теперь профиль мощного устройства — только у класса high (см. TIER); у mid/low — окно ключей, копии 960×540 и глубина 640×360, как у обычных 4-гигабайтных ПК. */
-  const DM = navigator.deviceMemory || 4, RICH = DM >= 8 && !WEAK;
+  /* «Мощное устройство» (RICH): режим «ключи целиком + крупные уменьшенные копии» только по профилю DEV (дискретная видеокарта и достаточный бюджет видеопамяти; см. deviceProfile выше). Раньше — любое с deviceMemory ≥ 8,
+     и «8» говорили слабые ноутбуки со встроенной графикой (диагностика владельца: Intel UHD, dm8): для них включались копии героя 1280×720 с глубиной целиком (≈ 350 МБ) и ВСЕ 49 ключей пролёта в видеопамяти
+     (≈ 500 МБ; в журнале «f49» уже на 15-й секунде) — на первом заходе всё это заливалось в видеопамять во время прокрутки: рваная картинка. Для остальных — окно ключей, копии 960×540 и глубина 640×360. */
+  const RICH = DEV.rich;
   const PHONE = (() => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 520; } catch (e) { return false; } })();          // телефон (в том числе повёрнутый набок): холст не больше портретного бюджета — ориентация экрана не должна удваивать видеопамять
   const LOWSZ = [RICH ? [1280, 720, 0, 0, 640] : [960, 540, 640, 360, 480], RICH ? [540, 960, 0, 0, 480] : [300, 533, 300, 533, 360]];      // телефон: на 8 ГБ — цвет 540×960 и вся глубина (≈ 210 МБ), иначе 450×800 и глубина 300×533 (≈ 125 МБ)
-  const LOWDEC = [2, 1];           // одновременных разворачиваний уменьшенных копий (они мелкие, идут в стороне от основной очереди)
   let ctrl = null, ctrls = [];       // ctrls — все сцены страницы (на главной одна: #arch-story), ctrl — она же
 
   function glOk() { return glProbe().ok; }       // WebGL2 есть? (проверка на отдельном холсте — холсты сцены остаются нетронутыми)
@@ -334,7 +380,7 @@
     }
     function pump() {
       if (dead || !canFetch || !gate) return;
-      const lanes = LANES[isPortrait() ? 1 : 0];
+      const lanes = PROF(isPortrait()).lanes;
       while (inflight < lanes) {
         const j = pickNext(); if (!j) return;
         const {key, k} = j, g = gen;
@@ -386,7 +432,7 @@
     let lowTgtS = 0, lowTgtV = NH;
     const lowTgt = () => { const st = lowStride(); if (st !== lowTgtS) { lowTgtS = st; lowTgtV = 0; for (let k = 0; k < NH; k++) if (lowWanted(k)) lowTgtV++; } return lowTgtV; };
     function pumpLows() {
-      const LD = LOWDEC[isPortrait() ? 1 : 0];
+      const LD = PROF(isPortrait()).lowDec;
       if ((ALLRES && !PHALL && !FLY) || decL >= LD || !hall || !firstDrawn || trimmed || holding()) return;          // (пролёт на мощном ПК: копии нужны, пока полные 49 ключей ещё заливаются — страховка первой прокрутки)                  // пролёт на мощном устройстве держит в видеопамяти все ключи целиком — уменьшенные копии ему не нужны
       const u = locate(cp), c = u.k + u.t;
       if (PHALL && pT <= 0) return;
@@ -429,7 +475,7 @@
     }
 
     /* развёртывание файлов в текстуры: нужные кадры рядом с положением, дальние выгружаем */
-    const UPQ_MAX = () => isPortrait() ? 2 : WEAK ? 3 : 6;         // не больше стольких развёрнутых кадров ждут загрузки в видеопамять: дальше новые не разворачиваем (иначе на быстром телефоне очередь растёт до сотен МБ)
+    const UPQ_MAX = () => PROF(isPortrait()).upq;         // не больше стольких развёрнутых кадров ждут загрузки в видеопамять: дальше новые не разворачиваем (иначе на быстром телефоне очередь растёт до сотен МБ)
     const winR = () => { if (!isPortrait()) return RES[0]; return FLY ? (A.lite ? 3 : 8) : RES[1]; };          // сколько полных ключей по обе стороны от положения держим в видеопамяти
     function pumpDecode() {
       if (dead || !hall || trimmed) return;
@@ -442,7 +488,7 @@
       if (pin) for (let k = pin[0]; k <= pin[1]; k++) if (need.indexOf(k) < 0) need.push(k);
       const holdFar = FLY && PHALL && pT <= 0 && (scrolling() || !A.flyNear);          // герой ещё листают пальцем или он ещё далеко от конца (A.flyNear — js/house.js): дальше первых K1 ключей пролёта не разворачиваем и не грузим в видеопамять — сделаем это в паузе (onScroll → wakeT), иначе каждый кадр скролла героя делит поток с загрузкой 49 ключей
       for (const k of need) {
-        if (decN >= (isPortrait() ? DECODERS_P : DECODERS) || lowOnlyF) break;
+        if (decN >= PROF(isPortrait()).decoders || lowOnlyF) break;
         if (upQ.length + decN >= UPQ_MAX() + 1) break;
         if (holdFar && k >= K1) continue;
         if (holding() && k !== l.k && k !== l.k + 1) continue;                          // проявление идёт: только пара кадров у положения, остальное — после
@@ -671,7 +717,7 @@
         /* Ступени регулятора (ПК): 1) дешёвое и незаметное — шаги уточнения кромок 20 → 7; 2) холст 0,9; 3) холст 0,8 — ниже не опускаем (раньше шло до 0,65: на записи заказчика текстуры «мылились», а кромки плит шли
            зубчиками именно из-за сниженного холста в движении). Телефон — как было (0,8 → 0,65; регулятор там выключен, GOV_PHONE). */
         const floorR = WEAK ? 0.62 : 0.8;          // мощный ПК не опускаем ниже 0,8 (ниже — «мыло» и зубчики на кромках, замечание владельца); слабый ПК/ноутбук с 60 Гц, который и при 0,8 не тянет 60 к/с, — до 0,62: плавность важнее резкости в движении (в покое холст снова полный)
-        if (slowRun >= (isPortrait() ? 12 : 24) && now() - lastGov > 1500 && (isPortrait() ? resScale > 0.6 : (!govEdge || resScale > floorR + 1e-6))) {
+        if (slowRun >= PROF(isPortrait()).govSlow && now() - lastGov > 1500 && (isPortrait() ? resScale > 0.6 : (!govEdge || resScale > floorR + 1e-6))) {
           if (isPortrait()) resScale = resScale > 0.8 ? 0.8 : 0.65;
           else if (!govEdge) { govEdge = true; if (hall && hall.setRefine) hall.setRefine(7); }
           else resScale = resScale > 0.9 ? 0.9 : resScale > 0.8 ? 0.8 : resScale > 0.72 ? 0.72 : floorR;
@@ -701,16 +747,21 @@
     const now = () => performance.now();
     /* Память регулятора: что он уже выбрал для этого компьютера (холст и шаги кромок), запоминается на сессию (sessionStorage) и 10 минут. Без неё в покое холст возвращается к полному, и в каждой новой прокрутке
        слабый ноутбук снова начинал с полного размера и ~24 медленных кадров, пока регулятор опять не снижал (рывки в начале каждого жеста). Теперь в начале движения холст сразу такой, как выбрано; в покое — по-прежнему полный.
-       Класс low начинает с 0,9 и кромок в 7 шагов (TIER). */
+       Стартовые значения классов — CFG (этап 7 PERFORMANCE-V2, см. ниже). */
     const GOV_KEY = 'astreya-gov', GOV_TTL = TIER === 'low' ? 288e5 : 600000;
     let learned = null;
     try { const j = JSON.parse(window.sessionStorage.getItem(GOV_KEY) || 'null'); if (j && Date.now() - j.t < GOV_TTL) learned = j; } catch (e) { /* — */ }
-    if (!learned && TIER === 'low') learned = {r: 0.9, e: 1, t: Date.now()};
+    /* СТАРТОВЫЙ МАСШТАБ (PERFORMANCE-V2, этап 7). Раньше сниженный холст появлялся только после серии из 24 медленных кадров (на слабом ноутбуке — полторы секунды рывков в начале первого жеста), а у класса low стартовал с 0,9.
+       Теперь класс задаёт безопасный масштаб заранее (CFG.pc[tier].res / edge: high 1,0, mid 0,9, low 0,82 + кромки в 7 шагов), и он включается с НАЧАЛОМ движения (applyLearned). В покое холст полный (restoreQ возвращает 1,0 через ≈ 1,4 с без движения):
+       заставка и все остановки — в полной резкости. Во время движения качество ступенями не чаще раза в 1,5 с (шаги 0,9 → 0,8 → 0,72 → пол) и только вниз; вверх — лишь в покое. Опыт самого регулятора (learned: сессия, 10 мин / 8 ч у low) главнее — берётся более осторожное из двух. */
+    const startL = (() => { const c = CFG.pc[TIER]; return c.res < 1 || c.edge ? {r: c.res, e: c.edge ? 1 : 0, t: 0} : null; })();
+    const lrn = () => { const L = learned && Date.now() - learned.t <= GOV_TTL ? learned : null; return L && startL ? {r: Math.min(L.r, startL.r), e: L.e || startL.e} : (L || startL); };
     const learn = () => { if (isPortrait()) return; learned = {r: resScale, e: govEdge ? 1 : 0, t: Date.now()}; try { window.sessionStorage.setItem(GOV_KEY, JSON.stringify(learned)); } catch (e) { /* — */ } };
     const applyLearned = () => {
-      if (isPortrait() || !learned || Date.now() - learned.t > GOV_TTL || (resScale <= learned.r + 1e-6 && (govEdge || !learned.e))) return;
-      resScale = Math.min(resScale, learned.r); if (learned.e && !govEdge) { govEdge = true; if (hall && hall.setRefine) hall.setRefine(7); }
-      slowRun = 0; lastGov = now(); A.bc && A.bc('gov', (FLY ? 'fly ' : 'hero ') + 'по памяти ' + resScale + (govEdge ? ' e7' : '')); sizeCanvas(); armRestore();
+      const L = lrn();
+      if (isPortrait() || !L || (resScale <= L.r + 1e-6 && (govEdge || !L.e))) return;
+      resScale = Math.min(resScale, L.r); if (L.e && !govEdge) { govEdge = true; if (hall && hall.setRefine) hall.setRefine(7); }
+      slowRun = 0; lastGov = now(); A.bc && A.bc('gov', (FLY ? 'fly ' : 'hero ') + (learned ? 'по памяти ' : 'старт ') + resScale + (govEdge ? ' e7' : '')); sizeCanvas(); armRestore();
     };
     /* качество возвращается, когда сцена остановилась: регулятор снижает холст при долгих кадрах (загрузка кадров, чужая вкладка, тяжёлая страница), но в покое кадры не считаются, а картинка должна быть
        резкой — через ≈ 1,4 с без движения холст снова полный. Если в движении опять будет медленно, регулятор снизит снова (не раньше, чем через 1,5 с и 24 медленных кадра) */

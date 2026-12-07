@@ -91,7 +91,7 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   const ev = (p) => p.evaluate(() => window.__pf);
   const WIN = (fr, a, b) => fr.filter(x => x[0] >= a && x[0] < b).map(x => x[1]);
   const dump = async (p, win) => {
-    const pf = await ev(p), out = {ctx: pf.ctx, prog: pf.prog, events: pf.ev.filter(e => !/^ctx:/.test(e[1])), tex: pf.tex, bmp: pf.bmp, blob: pf.blob, longtasks: {n: pf.lt.length, total: pf.lt.reduce((s, x) => s + x[1], 0), over200: pf.lt.filter(x => x[1] > 200).length, list: pf.lt.slice(0, 40)}, heapMB: pf.heap.length ? +(Math.max(...pf.heap.map(h => h[1])) / 1048576).toFixed(1) : null, heapEndMB: pf.heap.length ? +(pf.heap[pf.heap.length - 1][1] / 1048576).toFixed(1) : null};
+    const pf = await ev(p), out = {ctx: pf.ctx, prog: pf.prog, events: pf.ev.filter(e => !/^ctx:/.test(e[1])), tex: pf.tex, bmp: pf.bmp, blob: pf.blob, longtasks: {n: pf.lt.length, total: pf.lt.reduce((s, x) => s + x[1], 0), over200: pf.lt.filter(x => x[1] > 200).length, list: pf.lt.slice(0, 400)}, heapMB: pf.heap.length ? +(Math.max(...pf.heap.map(h => h[1])) / 1048576).toFixed(1) : null, heapEndMB: pf.heap.length ? +(pf.heap[pf.heap.length - 1][1] / 1048576).toFixed(1) : null};
     out.frames = {}; for (const [k, [a, b]] of Object.entries(win)) out.frames[k] = stat(WIN(pf.fr, a, b));
     return out;
   };
@@ -116,6 +116,9 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   const tIdleEnd = await p.evaluate(() => performance.now());
   R.afterIdle = await dump(p, {intro: [0, t0], idle: [t0, tIdleEnd]});
   R.afterIdle.state = await jarState(p);
+  { const lt = R.afterIdle.longtasks.list, a0 = R.tHeroFirstDrawMs, b0 = a0 + O.idle * 1000, w = lt.filter(x => x[0] >= a0 - 200 && x[0] < b0);
+    R.idleLT = {fromMs: a0, toMs: b0, n: w.length, totalMs: w.reduce((s, x) => s + x[1], 0), maxMs: w.reduce((m, x) => Math.max(m, x[1]), 0), over200: w.filter(x => x[1] > 200).length, over1000: w.filter(x => x[1] > 1000).length};
+    const fl = R.afterIdle.ctx.find(c => c[1] === 'fly'); R.flyCtxAfterFirstDrawMs = fl ? fl[0] - a0 : null; }
   R.afterIdle.rssMB = rss(); R.rssBeforeMB = rss0;
   R.afterIdle.reqs = await p.evaluate(() => { const r = performance.getEntriesByType('resource').filter(e => /house-hall\//.test(e.name)), g = e => /\/(ff|fz|fj|ffm|fzm|fjm)\//.test(e.name) ? 'fly' : 'hero'; const o = {hero: {n: 0, kb: 0, first: 0}, fly: {n: 0, kb: 0, first: 0}}; r.forEach(e => { const k = g(e); o[k].n++; o[k].kb += Math.round((e.encodedBodySize || 0) / 1024); if (!o[k].first || e.startTime < o[k].first) o[k].first = Math.round(e.startTime); }); return o; });
 
@@ -167,6 +170,7 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   const ai = R.afterIdle;
   console.log(`[${O.label}] q=${O.q} cpu×${O.cpu} net=${O.net} | html.ready ${R.tReadyMs} мс, первый кадр героя ${R.tHeroFirstDrawMs} мс`);
   console.log('  контексты WebGL (мс, роль):', ai.ctx.map(c => c[0] + ' ' + c[1]).join(' | '), '| программ:', JSON.stringify(ai.prog));
+  console.log('  долгие задачи (≥50 мс) за ' + O.idle + ' с покоя после первого кадра героя:', JSON.stringify(R.idleLT), '| второй движок создан через', R.flyCtxAfterFirstDrawMs, 'мс после первого кадра героя (null — не создавался)');
   console.log('  события:', ai.events.filter(e => /bench|fly|warm|gate|tier/.test(e[1])).slice(0, 12).map(e => e.join(':')).join(' | '));
   console.log('  вступление 0–' + Math.round(t0) + ' мс: ', JSON.stringify(ai.frames.intro), '\n  покой: ', JSON.stringify(ai.frames.idle));
   console.log('  запросы кадров:', JSON.stringify(ai.reqs), '| Blob:', JSON.stringify(ai.blob), '| ImageBitmap:', JSON.stringify(ai.bmp), '\n  текстуры:', JSON.stringify(ai.tex), '| куча МБ (пик/конец):', ai.heapMB, ai.heapEndMB, '| RSS браузера МБ:', ai.rssMB);

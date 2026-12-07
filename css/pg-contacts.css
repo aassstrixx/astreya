@@ -6,7 +6,7 @@
 
 .cp{--cp-ink:#16223e;--cp-navy:#0b1a33;--cp-bg:#f5f0e4;--cp-bg2:#efe5d0;--cp-line:rgba(120,84,40,.17);--cp-mut:#5f574a;--cp-gold:#b08e4e;--cp-ease:cubic-bezier(.22,.8,.2,1);
   --cp-g:clamp(18px,5.9vw,120px);--f-h1:clamp(38px,4.5vw,88px);--f-h2:clamp(27px,2.6vw,50px);--f-h3:clamp(18px,1.4vw,26px);--f-b:clamp(15px,1.06vw,20px);--f-s:clamp(13.5px,.92vw,17.5px);--f-xs:clamp(11.5px,.78vw,15px);
-  --cp-trav:url(../assets/showroom/pg-travertine.webp?v=55e2bdf8);
+  --cp-trav:url(../assets/showroom/pg-travertine.webp?v=567f7b61);
   position:relative;margin-top:calc(var(--hdr,84px) * -1);background:linear-gradient(180deg,#f6f1e5 0,#f3ecdc 22%,#f0e6d2 46%,#f1e8d6 68%,#f4eddf 88%,#f1e8d5 100%);color:var(--cp-ink);overflow:clip}
 .cp-in{width:calc(100% - 2 * var(--cp-g));max-width:1800px;margin-inline:auto}
 .cp-eyebrow{display:inline-flex;align-items:center;gap:14px;font:700 var(--f-xs)/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--cp-ink)}
@@ -158,8 +158,8 @@ body[data-page="contacts"] .nav a.nl.on{border-bottom-color:#101f37}
 /* текстуры на тёмной плите: два отдельных слоя, у каждого свои мягкие края (без ступеней на стыках) */
 .cp-write::before,.cp-write::after{content:"";position:absolute;left:0;right:0;z-index:-1;pointer-events:none;background-size:100% 100%;background-repeat:no-repeat;
   -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 34%,#000 66%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 34%,#000 66%,transparent 100%)}
-.cp-write::before{top:0;height:62%;background-image:url(../assets/bg/silk-t.webp?v=55e2bdf8);opacity:.2}
-.cp-write::after{bottom:0;height:62%;background-image:url(../assets/bg/smear-t.webp?v=55e2bdf8);opacity:.14}
+.cp-write::before{top:0;height:62%;background-image:url(../assets/bg/silk-t.webp?v=567f7b61);opacity:.2}
+.cp-write::after{bottom:0;height:62%;background-image:url(../assets/bg/smear-t.webp?v=567f7b61);opacity:.14}
 .cp-write-in{position:relative;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:clamp(20px,4vw,76px);align-items:start}
 .cp-write .cp-eyebrow,.cp-write h2{color:#f6efdd}
 .cp-wr-copy p{margin:clamp(4px,.6vw,10px) 0 0;max-width:27em;font:400 var(--f-b)/1.55 var(--sans);color:rgba(243,236,220,.8)}
