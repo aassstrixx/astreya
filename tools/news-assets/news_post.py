@@ -122,14 +122,21 @@ def cmd_wall(args):
     w1 = int(round(w * _f('NP_M_SCALE', .7))); encode(to_pil_rgb(g, w1, int(round(h * w1 / w)), int(_f('NP_SHARP', 70))), 'wall.webp', int(_f('NP_LIM_M', 520)), qs=(94, 92, 90, 88, 86, 84, 82, 80))
     if len(a) > 1:
         rm, _ = load_rgba(a[1]); gm = light_falloff(PG.grade(rm, ref), hus); gm = micro_relief(gm, .9 / 1.26, 2); hm, wm = gm.shape[:2]; print('телефон:', PG.stats(PG.lab_of(gm)), '%dx%d' % (wm, hm))
-        encode(to_pil_rgb(gm, wm, hm, int(_f('NP_SHARP', 70))), 'wall-m.webp', int(_f('NP_LIM_S', 160)), qs=(90, 86, 82, 78, 74, 70, 66))
+        wm2 = int(_f('NP_S_W', 1700)); hm2 = int(round(hm * wm2 / wm)); encode(to_pil_rgb(gm, wm2, hm2, int(_f('NP_SHARP', 70))), 'wall-m.webp', int(_f('NP_LIM_S', 160)), qs=(90, 86, 82, 78, 74, 70, 66))
+
+
+def grade_keep_green(rgb, ref):
+    """цветокоррекция гаммы сайта (Lab → к целевым средним, тени к тёплому нейтралю) уводит зелёное в бежевое: у зелёных пикселей (a* < −1) оставляем исходные a, b (чуть теплее), берём только светлоту из выровненного кадра"""
+    g = PG.grade(rgb, ref); lo = PG.lab_of(rgb); lg = PG.lab_of(g); m = np.maximum(smooth(-lo[..., 1], 1.0, 4.5), smooth(-lo[..., 2], .5, 5.0) * _f('NP_BLUE_K', .85))          # зелёное (a* < −1) и синее (b* < 0: переплёт-лён) цвет сохраняем
+    out = lg.copy(); out[..., 1] = lg[..., 1] * (1 - m) + lo[..., 1] * m * _f('NP_GREEN_A', 1.10); out[..., 2] = lg[..., 2] * (1 - m) + (lo[..., 2] + _f('NP_GREEN_B', 1.5) * (lo[..., 2] > 0)) * m
+    return np.clip(cv2.cvtColor(out, cv2.COLOR_LAB2RGB), 0, 1)
 
 
 # ---------------------------------------------------------------- кадры ваза+шар+книги
 def cmd_still(args):
     d, prefix = args[0], args[1]; meta = json.load(open(os.path.join(d, 'still_meta.json'))); ref = get_ref(); total = 0
     for fr in meta['frames']:
-        rgb, al = load_rgba(os.path.join(d, fr['file'])); rgb = premul_fix(rgb, al); g = PG.grade(rgb, ref)
+        rgb, al = load_rgba(os.path.join(d, fr['file'])); rgb = premul_fix(rgb, al); g = grade_keep_green(rgb, ref)
         k = encode(to_pil_rgba(g, al, fr['w'], fr['h']), '%s-%02d.webp' % (prefix, fr['rx']), int(_f('NP_LIM_F', 90)), alpha=True, noise=0); total += k
     if prefix == 'still-d': json.dump(meta, open(os.path.join(ROOT, 'src', 'news-%s.json' % prefix), 'w'), ensure_ascii=False, separators=(',', ':'))          # размеры плоскостей берутся из кадров ПК (кадры телефона — те же габариты в меньшем разрешении)
     print('кадров %d, всего %.0f КБ' % (len(meta['frames']), total))

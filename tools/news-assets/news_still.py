@@ -14,6 +14,7 @@ import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import news_lib as NL
+import news_plant as NP
 from news_lib import _f, U, L, DX, SH, P
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'cluster'
@@ -58,19 +59,20 @@ def render(path):
 
 def mode_cluster():
     sc = clear(); NL.build_lights(sc); env = room_environment(sc); plinth = NL.build_plinth(NL.mat_travertine('nw_plinth', seed=4))
-    vase = NL.build_vase(NL.mat_ceramic()); ball = NL.build_ball(NL.mat_marble()); books = NL.build_books(); rib = NL.build_ribbon(NL.mat_ribbon())
-    still = [vase, ball, rib] + books
+    vase = NL.build_vase(NL.mat_ceramic()); ball = NL.build_ball(NL.mat_marble()); books = NL.build_books(); peb = NL.build_pebble(); plant = NP.build_plant()
+    still = [vase, ball, peb] + plant + books
     NL.hide_from_camera(env + [plinth])
-    # центр кадра — точка на оси вазы на уровне верха постамента: тут же в CSS стоит карточка
-    T = P(L['vase']['x'] + _f('NS_TX', 330), L['vase']['y'], SH['top'] + _f('NS_TZ', 180))
-    meta = {'target': [L['vase']['x'] + _f('NS_TX', 330), L['vase']['y'], SH['top'] + _f('NS_TZ', 180)], 'rs': RS, 'frames': []}
+    # центр кадра — точка на вертикальной плоскости y = 310 px (между осью вазы и стопкой книг): тут же в CSS стоит карточка
+    TXo, TYp, TZo = _f('NS_TX', 250), _f('NS_TY', 300), _f('NS_TZ', 180)
+    T = P(L['vase']['x'] + TXo, TYp, SH['top'] + TZo)
+    meta = {'target': [L['vase']['x'] + TXo, TYp, SH['top'] + TZo], 'rs': RS, 'frames': []}
     only = os.environ.get('NS_ONLY')
     for rx in RXS:
         e = math.radians(90 - rx); vd = Vector((0, math.cos(e), -math.sin(e)))
-        x0, x1, v0, v1 = project_bounds([o for o in still if o.type == 'MESH'], vd, T); pad = .12
+        x0, x1, v0, v1 = project_bounds([o for o in still if o.type == 'MESH'], vd, T); pad = .10
         wu, hu = (x1 - x0) + 2 * pad, (v1 - v0) + 2 * pad; cxu, cvu = (x0 + x1) / 2, (v0 + v1) / 2
         up = (Vector((0, 0, 1)) - vd * vd.z).normalized(); rt = vd.cross(up).normalized()
-        tgt = Vector(T) + rt * cxu + up * cvu                                                         # центр кадра = центр габаритов предметов
+        tgt = Vector(T) + rt * cxu + up * cvu
         W, H = int(round(wu * U * RS)), int(round(hu * U * RS)); W += W % 2; H += H % 2
         sc.render.resolution_x = W; sc.render.resolution_y = H
         for c in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(c)
@@ -85,9 +87,9 @@ def mode_cluster():
 def mode_preview():
     """проба: вся композиция целиком (стена, постамент, предметы, растение) одним кадром под углом rx — для оценки материалов глазами"""
     sc = clear(); NL.build_lights(sc); env = room_environment(sc); plinth = NL.build_plinth(NL.mat_travertine('nw_plinth', seed=4))
-    NL.build_vase(NL.mat_ceramic()); NL.build_ball(NL.mat_marble()); NL.build_books(); NL.build_ribbon(NL.mat_ribbon()); NL.build_plant(NL.mat_leaf(), NL.mat_bark())
+    NL.build_vase(NL.mat_ceramic()); NL.build_ball(NL.mat_marble()); NL.build_books(); NL.build_pebble(); NP.build_plant()
     rx = float(os.environ.get('NS_PRX', 54)); e = math.radians(90 - rx); vd = Vector((0, math.cos(e), -math.sin(e)))
-    wu = _f('NS_PW', 14.0); T = P(L['vase']['x'] + _f('NS_TX', 330), L['vase']['y'], _f('NS_TZ', 650))
+    wu = _f('NS_PW', 14.0); T = P(L['vase']['x'] + _f('NS_TX', 330), 300, _f('NS_TZ', 650))
     W = int(wu * U * RS); H = int(_f('NS_PH', 11.0) * U * RS)
     NL.ortho_camera(sc, T, vd, wu); NL.render_settings(sc, W, H, SPP)
     render(os.path.join(OUTD, 'preview.png'))
@@ -95,7 +97,7 @@ def mode_preview():
 
 def casters(sc):
     """всё, что стоит на постаменте (и растение): камере не видно, но отбрасывает тени на постамент, стену и пол"""
-    objs = [NL.build_vase(NL.mat_ceramic()), NL.build_ball(NL.mat_marble()), NL.build_ribbon(NL.mat_ribbon())] + NL.build_books() + NL.build_plant(NL.mat_leaf(), NL.mat_bark())
+    objs = [NL.build_vase(NL.mat_ceramic()), NL.build_ball(NL.mat_marble()), NL.build_pebble()] + NL.build_books() + NP.build_plant()
     NL.hide_from_camera(objs); return objs
 
 

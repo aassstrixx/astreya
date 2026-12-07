@@ -13,6 +13,7 @@ import bpy, math, os, sys
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import news_lib as NL
+import news_plant as NP
 from news_lib import _f, U, L, DX, SH
 
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else '/tmp/news_wall_raw.png'
@@ -33,7 +34,7 @@ def main():
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -20, 0)); fl = bpy.context.object; fl.name = 'floor'; fl.scale = (80, 40, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     fl.data.materials.append(NL.mat_travertine('nw_floor_trav', albedo=(.74, .64, .50), seed=2, box=False)); fl.visible_camera = False
     # предметы: тени и отражённый свет (сами для камеры невидимы)
-    objs = [NL.build_plinth(NL.mat_travertine('nw_plinth', seed=4)), NL.build_vase(NL.mat_ceramic()), NL.build_ball(NL.mat_marble()), NL.build_ribbon(NL.mat_ribbon())] + NL.build_books() + NL.build_plant(NL.mat_leaf(), NL.mat_bark())
+    objs = [NL.build_plinth(NL.mat_travertine('nw_plinth', seed=4)), NL.build_vase(NL.mat_ceramic()), NL.build_ball(NL.mat_marble()), NL.build_pebble()] + NL.build_books() + NP.build_plant()
     NL.hide_from_camera(objs)
     NL.ortho_camera(sc, (0, 0, hu / 2), (0, 1, 0), wu); NL.render_settings(sc, RW, RH, SPP)
     if os.environ.get('NW_CROP'):

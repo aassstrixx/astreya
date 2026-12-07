@@ -83,41 +83,48 @@ def sep_xyz(nt, vec):
 
 # ------------------------------------------------------------------ материалы
 def mat_plaster():
-    """известковая (венецианская) штукатурка: пак CC0 + мазки шпателя (дуги) + микрозерно + разводы и пятна + шёлковый блеск с вариацией шероховатости"""
-    m, nt, b, out = new_mat('nw_plaster'); tc = tex_coord(nt)
+    """известковая (венецианская) штукатурка цвета тёплого песка. Масштаб: 1 ед. = 10 см, пиксель большого рендера ≈ 0,4 мм. Без швов панелей (паки CC0 дают только мазки шпателя).
+    Цвет — песочный, разброс ±3 % (облака только очень слабые). Читаемое — рельеф: песчаные «горошины» двух размеров (куполообразные, не конусы), мелкий фрактальный шум, поры, мазки шпателя среднего масштаба
+    (дуги, Wave с искажением, 15–40 см), редкие волосяные микротрещины (линии Вороного с искажённым путём), полировочные разводы (перепад блеска). Свет — боковой от окна: рельеф освещается им"""
+    m, nt, b, out = new_mat('nw_plaster'); tc = tex_coord(nt); O = tc.outputs['Object']
 
-    def mapping(tile, ox=0.0, oy=0.0, sx=1.0, sy=1.0):
-        mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (sx / tile, sy / tile, 1.0); mp.inputs['Location'].default_value = (ox, oy, 0.0); link(nt, tc.outputs['Object'], mp.inputs['Vector']); return mp.outputs['Vector']
-    vw = mapping(_f('NW_TILE_W', 28.0), .11, .2); vt = mapping(_f('NW_TILE_T', 30.0), .35, .30)
-    base = img_tex(nt, os.path.join(TEXD, 'plaster-warm-wall', 'color.jpg'), 'sRGB', vw)
-    trow = img_tex(nt, os.path.join(TEXD, 'plaster-light-trowel', 'color.jpg'), 'sRGB', vt)
-    warm = mix_(nt, base.outputs['Color'], (1.0, .90, .76, 1.0), 1.0, blend='MULTIPLY')
-    mott = mix_(nt, (1.0, 1.0, 1.0, 1.0), trow.outputs['Color'], _f('NW_MOTTLE', .75))
-    col = mix_(nt, warm, mott, 1.0, blend='MULTIPLY')
-    # разводы: две крупные волны цвета с искажением (рука шпателя неровно впитала цвет) и редкие светлые «облака» известки
-    wob = noise_(nt, tc.outputs['Object'], .16, 4, .55, 2.2); wob2 = noise_(nt, tc.outputs['Object'], .5, 5, .6, 1.2)
-    cl = rgb_combine(nt, math_(nt, 'ADD', .955, math_(nt, 'MULTIPLY', wob, .09)), math_(nt, 'ADD', .955, math_(nt, 'MULTIPLY', wob, .08)), math_(nt, 'ADD', .95, math_(nt, 'MULTIPLY', wob, .075)))
-    col = mix_(nt, col, cl, 1.0, blend='MULTIPLY')
-    cl2 = rgb_combine(nt, math_(nt, 'ADD', .975, math_(nt, 'MULTIPLY', wob2, .05)), math_(nt, 'ADD', .975, math_(nt, 'MULTIPLY', wob2, .05)), math_(nt, 'ADD', .975, math_(nt, 'MULTIPLY', wob2, .06)))
-    col = mix_(nt, col, cl2, 1.0, blend='MULTIPLY')
-    grain = noise_(nt, tc.outputs['Object'], 900.0, 2, .5)                                         # микрозерно в цвете
-    gk = rgb_combine(nt, math_(nt, 'ADD', .975, math_(nt, 'MULTIPLY', grain, .05)), math_(nt, 'ADD', .975, math_(nt, 'MULTIPLY', grain, .05)), math_(nt, 'ADD', .975, math_(nt, 'MULTIPLY', grain, .05)))
-    col = mix_(nt, col, gk, 1.0, blend='MULTIPLY'); link(nt, col, b.inputs['Base Color'])
-    # рельеф: нормали пака + высота шпателя + дуги мазков (Wave с искажением) + микрозерно
-    nm = img_tex(nt, os.path.join(TEXD, 'plaster-warm-wall', 'normal.jpg'), 'Non-Color', vw)
-    nn = N(nt, 'ShaderNodeNormalMap'); nn.inputs['Strength'].default_value = _f('NW_NORM', .5); link(nt, nm.outputs['Color'], nn.inputs['Color'])
+    def mapping(tile, ox=0.0, oy=0.0, sx=1.0, sy=1.0, rz=0.0):
+        mp = N(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (sx / tile, sy / tile, 1.0); mp.inputs['Location'].default_value = (ox, oy, 0.0); mp.inputs['Rotation'].default_value = (0, 0, math.radians(rz)); link(nt, O, mp.inputs['Vector']); return mp.outputs['Vector']
+    vt = mapping(_f('NW_TILE_T', 30.0), .35, .30)
+    wob = noise_(nt, O, .30, 3, .5, 1.0); wob2 = noise_(nt, O, 2.2, 4, .55, .6)
+    base = rgb_combine(nt, math_(nt, 'ADD', .745, math_(nt, 'MULTIPLY', math_(nt, 'ADD', math_(nt, 'MULTIPLY', wob, .55), math_(nt, 'MULTIPLY', wob2, .45)), .05)), math_(nt, 'ADD', .625, math_(nt, 'MULTIPLY', math_(nt, 'ADD', math_(nt, 'MULTIPLY', wob, .55), math_(nt, 'MULTIPLY', wob2, .45)), .045)), math_(nt, 'ADD', .465, math_(nt, 'MULTIPLY', math_(nt, 'ADD', math_(nt, 'MULTIPLY', wob, .55), math_(nt, 'MULTIPLY', wob2, .45)), .04)))
+    # песчаные горошины: Вороной F1; купол h = sqrt(1 − d²) — округлое зерно; цвет зерна чуть светлее (грани на свету), в поре темнее
+    def vor(scale, feat='F1', vec=None):
+        v = N(nt, 'ShaderNodeTexVoronoi'); v.feature = feat; v.inputs['Scale'].default_value = scale; v.inputs['Randomness'].default_value = 1.0; link(nt, vec if vec is not None else O, v.inputs['Vector']); return v
+    def dome(v, k=1.0):
+        d = math_(nt, 'MINIMUM', math_(nt, 'MULTIPLY', v.outputs['Distance'], k), 1.0); return math_(nt, 'POWER', math_(nt, 'SUBTRACT', 1.0, math_(nt, 'MULTIPLY', d, d)), .5)
+    g1 = dome(vor(_f('NW_G1', 170.0)), 1.15); g2 = dome(vor(_f('NW_G2', 60.0)), 1.25); g3 = dome(vor(_f('NW_G3', 20.0)), 1.4)
+    pores = math_(nt, 'MULTIPLY', smooth_(nt, noise_(nt, O, 120.0, 2, .5), .66, .80), smooth_(nt, noise_(nt, O, 3.0, 2), .35, .65))
+    gcol = math_(nt, 'ADD', .94, math_(nt, 'MULTIPLY', math_(nt, 'ADD', math_(nt, 'MULTIPLY', g1, .5), math_(nt, 'MULTIPLY', g2, .5)), .10))
+    col = mix_(nt, base, rgb_combine(nt, gcol, gcol, gcol), 1.0, blend='MULTIPLY')
+    col = mix_(nt, col, (.36, .28, .20, 1.0), math_(nt, 'MULTIPLY', pores, .45))
+    # микротрещины: путь линий искажён шумом (не прямые многоугольники), тонкие, редкие, пятнами
+    wv_ = N(nt, 'ShaderNodeTexNoise'); wv_.inputs['Scale'].default_value = 7.0; wv_.inputs['Detail'].default_value = 3.0; wv_.inputs['Roughness'].default_value = .6; link(nt, O, wv_.inputs['Vector'])
+    vm = N(nt, 'ShaderNodeVectorMath'); vm.operation = 'MULTIPLY_ADD'; vm.inputs[1].default_value = (.20, .20, .20); link(nt, wv_.outputs['Color'], vm.inputs[0]); link(nt, O, vm.inputs[2])
+    cr = vor(_f('NW_CR', 1.8), 'DISTANCE_TO_EDGE', vm.outputs[0])
+    crack = math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, smooth_(nt, cr.outputs['Distance'], .0, .010)), smooth_(nt, noise_(nt, O, .8, 3), .60, .78))
+    col = mix_(nt, col, (.34, .26, .19, 1.0), math_(nt, 'MULTIPLY', crack, .30)); link(nt, col, b.inputs['Base Color'])
+    # мазки шпателя: дуги среднего масштаба, видны пятнами; плюс высота из текстуры шпателя (пак CC0)
     dsp = img_tex(nt, os.path.join(TEXD, 'plaster-light-trowel', 'disp.jpg'), 'Non-Color', vt)
-    mps = N(nt, 'ShaderNodeMapping'); mps.inputs['Rotation'].default_value = (0, 0, math.radians(28)); mps.inputs['Scale'].default_value = (.9, 1.0, 1.0); link(nt, tc.outputs['Object'], mps.inputs['Vector'])
-    wv = N(nt, 'ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'X'; wv.wave_profile = 'SIN'
-    wv.inputs['Scale'].default_value = _f('NW_STROKE_S', 2.6); wv.inputs['Distortion'].default_value = 9.0; wv.inputs['Detail'].default_value = 4.0; wv.inputs['Detail Scale'].default_value = 1.6; wv.inputs['Detail Roughness'].default_value = .62
-    link(nt, mps.outputs[0], wv.inputs['Vector'])
-    strokes = math_(nt, 'MULTIPLY', wv.outputs['Fac'], smooth_(nt, noise_(nt, tc.outputs['Object'], .4, 3), .35, .65))     # мазки видны пятнами, а не по всей стене
-    h = math_(nt, 'ADD', math_(nt, 'ADD', math_(nt, 'MULTIPLY', noise_(nt, tc.outputs['Object'], 60.0, 5, .55), .25), math_(nt, 'MULTIPLY', strokes, .5)), math_(nt, 'MULTIPLY', grain, .35))
-    n1 = bump(nt, h, _f('NW_BUMP', .55), .012, nn.outputs['Normal'])
-    n2 = bump(nt, dsp.outputs['Color'], .5, .012, n1)
+    mps = mapping(1.0, rz=28.0, sx=1.0, sy=1.15)
+    wv = N(nt, 'ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'X'; wv.wave_profile = 'SAW'
+    wv.inputs['Scale'].default_value = _f('NW_STROKE_S', 3.4); wv.inputs['Distortion'].default_value = 7.0; wv.inputs['Detail'].default_value = 3.0; wv.inputs['Detail Scale'].default_value = 2.2; wv.inputs['Detail Roughness'].default_value = .6
+    link(nt, mps, wv.inputs['Vector'])
+    strokes = math_(nt, 'MULTIPLY', wv.outputs['Fac'], smooth_(nt, noise_(nt, O, .55, 3), .30, .62))
+    fine = noise_(nt, O, 45.0, 6, .65)
+    h = math_(nt, 'ADD', math_(nt, 'ADD', math_(nt, 'MULTIPLY', g1, .45), math_(nt, 'MULTIPLY', g2, .45)), math_(nt, 'ADD', math_(nt, 'MULTIPLY', g3, .25), math_(nt, 'ADD', math_(nt, 'MULTIPLY', strokes, .70), math_(nt, 'MULTIPLY', fine, .35))))
+    h = math_(nt, 'SUBTRACT', h, math_(nt, 'ADD', math_(nt, 'MULTIPLY', crack, 1.6), math_(nt, 'MULTIPLY', pores, .9)))
+    n1 = bump(nt, h, _f('NW_BUMP', 1.5), .0070)
+    n2 = bump(nt, dsp.outputs['Color'], .30, .010, n1)
     link(nt, n2, b.inputs['Normal'])
-    rgh = math_(nt, 'ADD', .52, math_(nt, 'MULTIPLY', math_(nt, 'ADD', math_(nt, 'MULTIPLY', strokes, .6), math_(nt, 'MULTIPLY', noise_(nt, tc.outputs['Object'], 1.2, 4), .5)), .22))
-    pset(b, rough=rgh, spec=.55, coat=.06, coat_r=.35)                                             # шёлковая лощёная известь: лёгкий блеск, различный по мазкам
+    # полировочные разводы: перепад блеска вдоль мазков и крупными пятнами
+    rgh = math_(nt, 'ADD', .48, math_(nt, 'MULTIPLY', math_(nt, 'ADD', math_(nt, 'MULTIPLY', strokes, -.55), math_(nt, 'SUBTRACT', noise_(nt, O, 1.5, 4, .55, .8), .5)), .30))
+    pset(b, rough=rgh, spec=.55, coat=.10, coat_r=.28)
     return m
 
 
@@ -313,14 +320,15 @@ def spline(points, n=64):
 
 
 def build_vase(mat):
-    v = L['vase']; prof = [(r / U, h / U) for r, h in v['prof']]                                  # внешний профиль от низа к горлу
+    """ваза: наружный профиль (сплайн) → скруглённая кромка горловины → внутренняя стенка толщиной ≈ 5 мм вниз до дна полости (внутри настоящая полость, а не срезанная плоскость)"""
+    v = L['vase']; prof = [(r / U, h / U) for r, h in v['prof']]
     pts = [(0.0, 0.0)] + prof; sm = spline(pts, 90); top_r, top_h = prof[-1]
-    # кромка горловины: скругление радиусом 0,35 мм… (≈ 3,5 мм) и стенка внутрь
-    t = .045
-    lip = [(top_r - t * (1 - math.cos(a)) , top_h + t * math.sin(a)) for a in np.linspace(0, math.pi, 8)]
-    inner = [(top_r - 2 * t, top_h - .08), (top_r - 2 * t, top_h - .6), (top_r * .6, top_h - 1.1), (.0, top_h - 1.2)]
-    profile = [tuple(p) for p in sm] + lip + inner
-    return lathe_obj('vase', profile, 128, P(v['x'], v['y'], SH['top']), mat, subsurf=1)
+    t = .042
+    lip = [(top_r - t * (1 - math.cos(a)), top_h + t * math.sin(a)) for a in np.linspace(0, math.pi, 10)]
+    wall = .055; floor_z = .22
+    inner = [(max(r - wall, .03), h) for r, h in reversed([(float(a), float(b)) for a, b in sm]) if h < top_h - .02 and h > floor_z]
+    inner = [(top_r - 2 * t, top_h - .02)] + inner + [(.20, floor_z + .03), (.0, floor_z)]
+    return lathe_obj('vase', [tuple(p_) for p_ in sm] + lip + inner, 160, P(v['x'], v['y'], SH['top']), mat, subsurf=1)
 
 
 def build_ball(mat):
@@ -342,45 +350,51 @@ def mat_frame_emboss(m, w, d, inset=.10, lw=.012, depth=1.0, gold=False):
     link(nt, mix_(nt, cur, (.78, .58, .26, 1.0) if gold else (0.0, 0.0, 0.0, 1.0), math_(nt, 'MULTIPLY', g2, .85 if gold else .25)), b.inputs['Base Color'])
 
 
+def rrect_prism(name, w, d, h, r, z0=0.0, seg=6):
+    """призма со скруглёнными углами в плане (радиус r), основание на z0; центр в начале координат"""
+    r = min(r, w / 2 - 1e-3, d / 2 - 1e-3); pts = []
+    for cx, cy, a0 in ((w / 2 - r, d / 2 - r, 0), (-w / 2 + r, d / 2 - r, 90), (-w / 2 + r, -d / 2 + r, 180), (w / 2 - r, -d / 2 + r, 270)):
+        for k in range(seg + 1): a = math.radians(a0 + 90 * k / seg); pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    bm = bmesh.new(); lo = [bm.verts.new((x, y, z0)) for x, y in pts]; hi = [bm.verts.new((x, y, z0 + h)) for x, y in pts]; n = len(pts)
+    bm.faces.new(lo[::-1]); bm.faces.new(hi)
+    for i in range(n): bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
+    return mesh_obj(name, bm)
+
+
 def build_books():
-    """стопка книг корешками к зрителю: у каждой — два картонных переплёта, блок страниц (срез с линиями листов), скруглённый корешок (ткань/кожа) с золотыми рёбрами и панелью без текста, на верхней — тиснение рамкой; потёртые края"""
-    pages = mat_paper_edge(); gold = mat_gold_line(); objs = []
+    """стопка из трёх разных книг (формат, толщина, поворот, сторона корешка): у каждой два картонных переплёта со скруглёнными углами и выступом-«квадратом», блок страниц (кремовый срез с линиями листов),
+    скруглённый корешок (ткань/кожа) с золотыми рёбрами и панелью без текста, на верхней крышке нижней книги — тиснение рамкой; потёртые края. Корешок: S — к зрителю, N — срез страниц к зрителю, W — влево"""
+    pages = mat_paper_edge(); gold = mat_gold_line(); objs = []; yaw_sp = {'S': 0.0, 'N': 180.0, 'W': -90.0, 'E': 90.0}
     for k, b in enumerate(L['books']):
-        w, d, h = b['w'] / U, b['d'] / U, b['h'] / U; cx, cy, z0 = b['x'] / U + DX, -b['y'] / U, b['z'] / U; rot = math.radians(-b['rot'])
-        light = (.84, .78, .64) if b['c'] != 'navy' else (.34, .38, .50)
-        m = mat_cloth(b['c']); mat_edge_wear(m, light=light, amount=.7)
-        mt = mat_cloth(b['c']); mat_edge_wear(mt, light=light, amount=.7)
-        if k == len(L['books']) - 1: mat_frame_emboss(mt, w, d, .12, .014, 1.2)
-        bd = .018; sp = .06; parts = []
-        def add(name, size, off, mt_, bevel=.0, seg=2):
-            o = box_obj('bk%d_%s' % (k, name), size, (0, 0, 0), 0, bevel, seg, mt_); o.location = off; parts.append(o); return o
-        add('bot', (w, d, bd), (0, 0, bd / 2), m, .005)
-        add('top', (w, d, bd), (0, 0, h - bd / 2), mt, .005)
-        add('blk', (w - .05, d - sp - .03, h - 2 * bd - .006), (0, sp / 2 - .004, h / 2), pages)
-        add('spine', (w, sp, h), (0, -(d / 2 - sp / 2), h / 2), m, h * .42, 4)
+        w, d, h = b['w'] / U, b['d'] / U, b['h'] / U; cx, cy, z0 = b['x'] / U + DX, -b['y'] / U, b['z'] / U; yaw = math.radians(-b['rot'] + yaw_sp[b.get('sp', 'S')])
+        light = (.84, .78, .64) if b['c'] != 'navy' else (.36, .40, .52)
+        m = mat_cloth(b['c']); mat_edge_wear(m, light=light, amount=.7); mt = mat_cloth(b['c']); mat_edge_wear(mt, light=light, amount=.7)
+        if k == 0: mat_frame_emboss(mt, w, d, .14, .014, 1.2)
+        bd = .022; sp = .07; sq = .03; parts = []
+        def put(o, off, mt_, bevel=.0):
+            finish(o, mt_, smooth=False, bevel=bevel, seg=3); o.location = off; parts.append(o); return o
+        put(rrect_prism('b%d_bot' % k, w, d, bd, .035), (0, 0, 0), m, .006)
+        put(rrect_prism('b%d_top' % k, w, d, bd, .035), (0, 0, h - bd), mt, .006)
+        put(rrect_prism('b%d_blk' % k, w - 2 * sq - .02, d - sp - sq - .01, h - 2 * bd - .008, .018), (0, sp / 2 - sq / 2 + .002, bd + .004), pages, .004)
+        put(box_obj('b%d_spine' % k, (w, sp, h), (0, 0, 0)), (0, -(d / 2 - sp / 2), h / 2), m, h * .42)
         ys = -(d / 2) - .002
         for bx in (-.36, -.12, .12, .36):
-            add('rib', (.016, sp * .9, h * .96), (bx * w, ys + sp * .4, h / 2), gold, .005, 2)
-        add('lab', (w * .20, .004, h * .5), (0, ys + .001, h / 2), gold, .0015, 2)
-        emp = bpy.data.objects.new('book%d' % k, None); bpy.context.scene.collection.objects.link(emp); emp.location = (cx, cy, z0); emp.rotation_euler = (0, 0, rot)
+            o = box_obj('b%d_rib' % k, (.016, sp * .9, h * .96), (0, 0, 0)); finish(o, gold, smooth=False, bevel=.005, seg=2); o.location = (bx * w, ys + sp * .4, h / 2); parts.append(o)
+        o = box_obj('b%d_lab' % k, (w * .20, .004, h * .5), (0, 0, 0)); finish(o, gold, smooth=False, bevel=.0015, seg=2); o.location = (0, ys + .001, h / 2); parts.append(o)
+        emp = bpy.data.objects.new('book%d' % k, None); bpy.context.scene.collection.objects.link(emp); emp.location = (cx, cy, z0); emp.rotation_euler = (0, 0, yaw)
         for o in parts: o.parent = emp
         objs += parts
     return objs
 
 
-def build_ribbon(mat):
-    """ляссе: закладка лежит на верхней крышке и свисает по корешку, чуть изогнута"""
-    bk = L['books'][-1]; w, d, h = bk['w'] / U, bk['d'] / U, bk['h'] / U; x0 = bk['x'] / U + DX + .30; yS = -bk['y'] / U - d / 2; z0 = bk['z'] / U + h
-    bm = bmesh.new(); n = 18; wd = .05; rows = []
-    for i in range(n + 1):
-        t = i / n
-        if t < .52: y = yS + .5 - t / .52 * .5; z = z0 + .006
-        else: u = (t - .52) / .48; y = yS - .012 * math.sin(u * 3); z = z0 + .006 - u ** 1.3 * .30 + math.sin(u * 9) * .003
-        xx = x0 + math.sin(t * 4) * .008; rows.append((bm.verts.new((xx - wd / 2, y, z)), bm.verts.new((xx + wd / 2, y, z))))
-    for i in range(n):
-        try: bm.faces.new((rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]))
-        except ValueError: pass
-    o = mesh_obj('ribbon', bm); finish(o, mat, True, 1); return o
+def build_pebble():
+    """гладкий тёмный камень (сплюснутый эллипсоид, полированный базальт) на верхней книге"""
+    pb = L['pebble']; bpy.ops.mesh.primitive_uv_sphere_add(radius=1.0, segments=64, ring_count=32, location=P(pb['x'], pb['y'], pb['z'] + pb['r'] * pb['k'] * .85)); o = bpy.context.object; o.name = 'pebble'
+    o.scale = (pb['r'] / U * 1.15, pb['r'] / U * .82, pb['r'] / U * pb['k']); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); bpy.ops.object.shade_smooth()
+    m, nt, b, out = new_mat('nw_pebble'); tc = tex_coord(nt); sp_ = N(nt, 'ShaderNodeTexVoronoi'); sp_.inputs['Scale'].default_value = 90.0; link(nt, tc.outputs['Object'], sp_.inputs['Vector'])
+    sk = math_(nt, 'MULTIPLY', smooth_(nt, math_(nt, 'SUBTRACT', 1.0, sp_.outputs['Distance']), .90, .97), .6)
+    link(nt, mix_(nt, ramp(nt, noise_(nt, tc.outputs['Object'], 6.0, 4), [(0, (.020, .020, .022)), (1, (.075, .072, .070))]), (.35, .33, .30, 1.0), sk), b.inputs['Base Color'])
+    pset(b, rough=.22, spec=.6, coat=.35, coat_r=.12); o.data.materials.clear(); o.data.materials.append(m); return o
 
 
 def build_plinth(mat):
