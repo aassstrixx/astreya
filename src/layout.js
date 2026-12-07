@@ -42,9 +42,10 @@ module.exports = function layout(ctx, C) {
   /* Собственные стили и скрипты страницы: redesign.json → pageAssets {ключ страницы: {css: [...], js: [...]}} — файлы css/<имя>.css и js/<имя>.js подключаются только этой странице (и только если файл существует) и после всех остальных */
   const PA = (rd && ctx.redesign && ctx.redesign.pageAssets) || {}, hasF = (d, n, e) => fs.existsSync(path.join(__dirname, '..', d, n + e));
   const pa = (P, k, d, e) => ((PA[P.key] || {})[k] || []).filter(n => hasF(d, n, e));
-  const pageCss = P => [...withSys(withGal(cssList, P, 'extras'), P), ...pa(P, 'css', 'css', '.css')], pageJs = P => [...withGal(HMA && P.key === 'home' ? [...jsList, 'jar-gl', 'jar', ...(HSE(P) ? ['house'] : [])] : jsList, P, 'explore'), ...pa(P, 'js', 'js', '.js')];
+  const pageCss = P => [...withSys(withGal(cssList, P, 'extras'), P), ...pa(P, 'css', 'css', '.css')], pageJs = P => [...withGal(HMA && P.key === 'home' ? [...jsList, 'astreya-performance', 'jar-gl', 'jar', ...(HSE(P) ? ['house'] : [])] : jsList, P, 'explore'), ...pa(P, 'js', 'js', '.js')];
   /* первый кадр сцены грузим сразу (до скриптов): иначе заставка появится с задержкой */
   /* первый кадр, его карта глубины, спрайт баночки, дорожка камеры и маска этикетки грузятся заранее: движок (js/jar.js) берёт их через fetch — as="fetch" с crossorigin совпадает с его запросами и используется без повторной загрузки */
+  /* js/astreya-performance.js — общий диспетчер ресурсов главной (приоритеты: сцена → кадры движения → подготовка перехода → страницы журнала → фон; docs/PERFORMANCE-V2.md): подключается перед движками, только на главной */
   const jarPreload = P => HMA && P.key === 'home' ? ['(min-aspect-ratio: 11/10)', '(max-aspect-ratio: 11/10)'].map((m, i) => { const A = HSE(P) && ctx.redesign.house.arch && ctx.redesign.house.arch.enabled ? ctx.redesign.house.arch : jarCfg.arch, k = i ? 'mobile' : 'desktop'; return [A[k] + '000.' + A.ext, A.depth[k] + '000.' + A.depth.ext, A.jar[k].dir + '000.' + A.jar.ext, A.cam[k], A.label].map(f => `<link rel="preload" as="fetch" crossorigin href="${u(P, f)}${ver}" media="${m}">`).join('\n'); }).join('\n') : '';
   const base = site.url.replace(/\/?$/, '/');
   const absUrl = p => p === 'index.html' ? base : base + p;
