@@ -36,12 +36,12 @@ function plinthHTML() {
 }
 
 /* кадры ваза+растение+шар+книги: плоскость y = ось кадра, кадр растянут по вертикали на 1/cos(угол взгляда) (ортогональный вид → проекция на вертикальную плоскость), центр кадра — в точке target.
-   Первый кадр (rx 54°) — в разметке, с fetchpriority=high: он же стоит при стартовом наклоне и в статичном режиме; остальные — data-src, js/news-paper.js догружает их после загрузки страницы */
+   Первый кадр (rx 54°) — в разметке, с fetchpriority=high: он же стоит при стартовом наклоне и в статичном режиме; остальные — data-src, js/news-paper.js догружает их после загрузки страницы; на телефоне и планшете (≤ 860 px) кадры 49°, 39° и 29° (data-lite) убираются — остаются 54°, 44°, 34°, 24° (кадры телефона крупнее: вес тот же) */
 function stillHTML(u) {
   const T = ST.target, e = [];
   [...ST.frames].sort((a, b) => b.rx - a.rx).forEach((fr, i) => {
     const ca = Math.cos((90 - fr.rx) * Math.PI / 180), w = fr.wu * 200, h = fr.hu * 200 / ca, cx = T[0] + fr.cx * 200, cz = T[2] + fr.cv * 200 / ca;
-    const src = k => u(`assets/news/still-${k}-${String(fr.rx).padStart(2, '0')}.webp`), pos = quad([cx - w / 2, T[1], cz + h / 2], [w, 0, 0], [0, 0, -h], 'nr-f nr-sc', `opacity:${i ? 0 : 1}`, '', 'img', ` data-rx="${fr.rx}" ${i ? `data-src="${src('d')}"` : `src="${src('d')}"`} alt="" width="${fr.w}" height="${fr.h}" decoding="async"${i ? '' : ' fetchpriority="high"'}`);
+    const lite = [49, 39, 29].includes(fr.rx), src = k => u(`assets/news/still-${k}-${String(fr.rx).padStart(2, '0')}.webp`), pos = quad([cx - w / 2, T[1], cz + h / 2], [w, 0, 0], [0, 0, -h], 'nr-f nr-sc', `opacity:${i ? 0 : 1}`, '', 'img', ` data-rx="${fr.rx}"${lite ? ' data-lite="0"' : ''} ${i ? `data-src="${src('d')}"` : `src="${src('d')}"`} alt="" width="${fr.w}" height="${fr.h}" decoding="async"${i ? '' : ' fetchpriority="high"'}`);
     e.push(`<picture class="np-pic"><source media="(max-width:860px)" ${i ? 'data-srcset' : 'srcset'}="${src('m')}">${pos}</picture>`);
   });
   return e.join('');

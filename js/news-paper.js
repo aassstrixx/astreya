@@ -248,7 +248,8 @@
     const rigSet = (k, v) => { rig.style.setProperty(k, v); if (rig2) rig2.style.setProperty(k, v); }, rigClr = k => { rig.style.removeProperty(k); if (rig2) rig2.style.removeProperty(k); };
     /* кадры «ваза + растение + шар + книги» (Blender, углы rx = 54, 49, … 24°): первый кадр — в разметке (с fetchpriority), остальные догружаются после загрузки страницы (data-src);
        по текущему наклону камеры нижний из двух соседних ЗАГРУЖЕННЫХ кадров показан целиком, верхний — с нарастающей непрозрачностью (без провала плотности при стыке) */
-    const sFr = $$('.nr-sc', root).map(el => [+el.dataset.rx, el]).sort((a, b) => b[0] - a[0]); let sFrK = '', sRx = 54;
+    let sFr = $$('.nr-sc', root).map(el => [+el.dataset.rx, el]).sort((a, b) => b[0] - a[0]), sFrK = '', sRx = 54;
+    if (matchMedia('(max-width:860px)').matches) sFr = sFr.filter(([, el]) => { if (el.dataset.lite !== '0') return true; (el.closest('picture') || el).remove(); return false; });          // телефон и планшет: четыре кадра вместо семи (вес)
     const sOk = el => !el.dataset.src && el.complete && el.naturalWidth > 0;
     function blendStill(rx) {
       sRx = rx; const fr = sFr.filter(([, el]) => sOk(el)); if (!fr.length) return; let j = fr.length - 1, f = 0;
