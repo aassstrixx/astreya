@@ -178,5 +178,32 @@ def mode_column():
     NL.ortho_camera(sc, (0, cy, .15), (0, 0, -1), 680 / U); NL.render_settings(sc, 884, 884, SPP, transparent=True); render(os.path.join(OUTD, 'plinth_disc.png')); print('диск плинта')
 
 
+def mode_cards():
+    """три неподвижные карточки-импостора, каждая — ОДИН кадр на весь пролёт камеры: v — ваза с растением, b — стопка книг с камнем, s — шар. Кадр — ортогональный вид под углом камеры rx0 (NS_RX0, 48°),
+    прозрачный фон; остальные предметы, постамент, стена и пол камере не видны, но дают тени и отражённый свет. Карточка стоит вертикально на оси предмета (плоскость y = ay) и вращается на странице вокруг
+    линии основания (верх постамента) так, что её угол к камере не меняется (θ = rx0 − rx): предмет не съезжает по постаменту, не двоится и не меняет форму, пока камера спускается"""
+    sc = clear(); NL.build_lights(sc); env = room_environment(sc); plinth = NL.build_plinth(NL.mat_travertine('nw_plinth', seed=4))
+    vase = NL.build_vase(NL.mat_ceramic()); ball = NL.build_ball(NL.mat_marble()); books = NL.build_books(); peb = NL.build_pebble(); plant = NP.build_plant()
+    groups = {'v': ([vase] + plant, L['vase']['x'], L['vase']['y']), 'b': (books + [peb], L['books'][0]['x'], L['books'][0]['y']), 's': ([ball], L['ball']['x'], L['ball']['y'])}
+    allobjs = [o for g in groups.values() for o in g[0]]; NL.hide_from_camera(env + [plinth] + allobjs)
+    rx0 = _f('NS_RX0', 48.0); TZo = _f('NS_TZ', 180); e = math.radians(90 - rx0); vd = Vector((0, math.cos(e), -math.sin(e))); only = os.environ.get('NS_ONLY')
+    meta = {'rx0': rx0, 'ztop': SH['top'], 'tz': TZo, 'rs': RS, 'cards': []}
+    up = (Vector((0, 0, 1)) - vd * vd.z).normalized(); rt = vd.cross(up).normalized()
+    for cid, (objs, ax, ay) in groups.items():
+        if only and only != cid: continue
+        for o in allobjs: o.visible_camera = False
+        for o in objs: o.visible_camera = True
+        T = P(ax, ay, SH['top'] + TZo)
+        x0, x1, v0, v1 = project_bounds([o for o in objs if o.type == 'MESH'], vd, T); pad = .06
+        wu, hu = (x1 - x0) + 2 * pad, (v1 - v0) + 2 * pad; cxu, cvu = (x0 + x1) / 2, (v0 + v1) / 2; tgt = Vector(T) + rt * cxu + up * cvu
+        W, H = int(round(wu * U * RS)), int(round(hu * U * RS)); W += W % 2; H += H % 2
+        sc.render.resolution_x = W; sc.render.resolution_y = H
+        for c in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(c)
+        NL.ortho_camera(sc, tgt, vd, wu); NL.render_settings(sc, W, H, SPP, transparent=True)
+        out = os.path.join(OUTD, 'card_%s.png' % cid); render(out)
+        meta['cards'].append({'id': cid, 'file': os.path.basename(out), 'w': W, 'h': H, 'ax': ax, 'ay': ay, 'cx': cxu, 'cv': cvu, 'wu': wu, 'hu': hu}); print('карточка %s  %dx%d' % (cid, W, H))
+    json.dump(meta, open(os.path.join(OUTD, 'cards_meta.json'), 'w'), indent=1)
+
+
 if __name__ == '__main__':
-    {'cluster': mode_cluster, 'preview': mode_preview, 'plinth': mode_plinth, 'leaves': mode_leaves, 'cap': mode_cap, 'column': mode_column}[MODE]()
+    {'cluster': mode_cluster, 'preview': mode_preview, 'plinth': mode_plinth, 'leaves': mode_leaves, 'cap': mode_cap, 'column': mode_column, 'cards': mode_cards}[MODE]()

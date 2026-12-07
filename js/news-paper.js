@@ -246,26 +246,8 @@
        Плоскости разных групп не пересекаются при сортировке по глубине (в Chrome пересечение у кромки пола стирало кусок пола, а сотня пересекающихся плоскостей в одном контексте делала кадр в разы дороже); проекция у всех одна и та же при любом положении камеры */
     const camSet = (k, v) => cams.forEach(c => c.style.setProperty(k, v)), camClr = k => cams.forEach(c => c.style.removeProperty(k)), camCls = (a, b) => cams.forEach(c => { c.classList.add(a); c.classList.remove(b); });
     const rigSet = (k, v) => { rig.style.setProperty(k, v); if (rig2) rig2.style.setProperty(k, v); }, rigClr = k => { rig.style.removeProperty(k); if (rig2) rig2.style.removeProperty(k); };
-    /* кадры «ваза + растение + шар + книги» (Blender, углы rx = 54, 49, … 24°): первый кадр — в разметке (с fetchpriority), остальные догружаются после загрузки страницы (data-src);
-       по текущему наклону камеры нижний из двух соседних ЗАГРУЖЕННЫХ кадров показан целиком, верхний — с нарастающей непрозрачностью (без провала плотности при стыке) */
-    let sFr = $$('.nr-sc', root).map(el => [+el.dataset.rx, el]).sort((a, b) => b[0] - a[0]), sFrK = '', sRx = 54;
-    if (matchMedia('(max-width:860px)').matches) sFr = sFr.filter(([, el]) => { if (el.dataset.lite !== '0') return true; (el.closest('picture') || el).remove(); return false; });          // телефон и планшет: четыре кадра вместо семи (вес)
-    const sOk = el => !el.dataset.src && el.complete && el.naturalWidth > 0;
-    function blendStill(rx) {
-      sRx = rx; const fr = sFr.filter(([, el]) => sOk(el)); if (!fr.length) return; let j = fr.length - 1, f = 0;
-      if (rx >= fr[0][0]) j = -1; else if (rx > fr[fr.length - 1][0]) { j = 0; while (j + 1 < fr.length && fr[j + 1][0] >= rx) j++; f = (fr[j][0] - rx) / (fr[j][0] - fr[j + 1][0]); }
-      const op = new Map(); fr.forEach(([, el], i) => op.set(el, j < 0 ? (i ? 0 : 1) : (j >= fr.length - 1 && f === 0) ? (i === fr.length - 1 ? 1 : 0) : i === j ? 1 : i === j + 1 ? +f.toFixed(3) : 0));
-      const k = fr.map(([r, el]) => r + ':' + op.get(el)).join(','); if (k === sFrK) return; sFrK = k; sFr.forEach(([, el]) => { el.style.opacity = op.has(el) ? op.get(el) : 0; });
-    }
-    function loadStills() {
-      sFr.forEach(([, el]) => {
-        if (!el.dataset.src) return; const src = el.parentNode && el.parentNode.querySelector('source[data-srcset]'); el.addEventListener('load', () => { sFrK = ''; blendStill(sRx); }, {once: true});
-        if (src) { src.srcset = src.dataset.srcset; src.removeAttribute('data-srcset'); } el.src = el.dataset.src; el.removeAttribute('data-src');
-      });
-    }
-    { const go = () => (window.requestIdleCallback || (f => setTimeout(f, 300)))(loadStills, {timeout: 2500}); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, {once: true, signal: ac.signal}); }
     function applyCam(p) {
-      const e = easeIO(clamp(p, 0, 1)); blendStill(p >= .999 ? 0 : lerp(54, 0, e));
+      const e = easeIO(clamp(p, 0, 1));
       if (p >= .999) { camCls('is-flat', 'is-moving'); camClr('--rx'); camClr('--tz'); camClr('--ty'); rigClr('--rgz'); rigClr('--rgx'); rigClr('--rgy'); }
       else {
         camCls('is-moving', 'is-flat');

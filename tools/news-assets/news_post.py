@@ -200,5 +200,17 @@ def cmd_column(args):
     encode(to_pil_rgba(g, al, al.shape[1], al.shape[0], 25), 'leg-plinth.webp', int(_f('NP_LIM_PL', 90)), alpha=True, noise=0)
 
 
+def cmd_cards(args):
+    """карточки (news_still.py cards): card-v / card-b / card-s .webp (ПК) и с суффиксом -m (телефон: --sfx -m); метаданные размещения — src/news-cards.json (только из кадров ПК).
+    Цвет — grade_keep_green (зелёное и синее сохраняются, остальное — в гамму сайта). Лимиты веса: NP_LIM_V (ваза с растением), NP_LIM_B (книги), NP_LIM_S (шар)"""
+    d = args[0]; sfx = args[1] if len(args) > 1 else ''; meta = json.load(open(os.path.join(d, 'cards_meta.json'))); ref = get_ref(); total = 0
+    lim = {'v': _f('NP_LIM_V', 230), 'b': _f('NP_LIM_B', 70), 's': _f('NP_LIM_S', 30)}
+    for c in meta['cards']:
+        rgb, al = load_rgba(os.path.join(d, c['file'])); rgb = premul_fix(rgb, al); g = grade_keep_green(rgb, ref)
+        total += encode(to_pil_rgba(g, al, c['w'], c['h'], 25), 'card-%s%s.webp' % (c['id'], sfx), int(lim[c['id']]), qs=(90, 88, 86, 84, 82, 80, 78), alpha=True, noise=0)
+    if not sfx: json.dump(meta, open(os.path.join(ROOT, 'src', 'news-cards.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    print('карточек %d, всего %.0f КБ' % (len(meta['cards']), total))
+
+
 if __name__ == '__main__':
-    cmd = sys.argv[1]; {'wall': cmd_wall, 'still': cmd_still, 'plinth': cmd_plinth, 'leaves': cmd_leaves, 'cap': cmd_cap, 'column': cmd_column}[cmd](sys.argv[2:])
+    cmd = sys.argv[1]; {'wall': cmd_wall, 'still': cmd_still, 'plinth': cmd_plinth, 'leaves': cmd_leaves, 'cap': cmd_cap, 'column': cmd_column, 'cards': cmd_cards}[cmd](sys.argv[2:])
