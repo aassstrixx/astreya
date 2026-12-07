@@ -143,7 +143,7 @@ const INIT = `(() => {
     await p.waitForTimeout(6000);
     const c2 = await pf(p), s2 = await p.evaluate(() => window.Astreya.jar.fly.state());
     t(!c2.ctx.some(c => c[1] === 'fly') && s2.loaded > 0 && s2.resident === 0, 'данные грузятся без разворачивания: ключей получено ' + s2.loaded + '/' + s2.N + ', в видеопамяти 0, таймера на запуск графики нет', {loaded: s2.loaded, resident: s2.resident, ctx: c2.ctx});
-    t(await p.evaluate(() => (window.Astreya.jarNet || {}).fly <= 4), 'предзагрузка: запросов одновременно не больше CFG.preload (mid: 2)', await p.evaluate(() => window.Astreya.jarNet));
+    t(await p.evaluate(() => (window.Astreya.jarNet || {}).fly <= 3), 'предзагрузка: запросов одновременно не больше CFG.preload (mid: 3)', await p.evaluate(() => window.Astreya.jarNet));
     // подъезжаем: пауза на мягком пороге (30 %) — графика поднимается в свободное время, как только герой освободился (в программном рендере он занят долго — тогда сработает срочное условие ниже)
     const bx = await box(p);
     await scrollTo(p, Math.round(bx.top * 0.30), 700);

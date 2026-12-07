@@ -405,10 +405,10 @@
     const fp = {data: false, gl: false, log: []};
     { const f0 = flyEng(), g = f0 && f0.gates(); fp.data = !!(g && g.data); fp.gl = !!(g && g.gl); A.flyWarm = fp.gl; }          // повторная инициализация страницы (после заставки, возврат): что уже запрошено у движка — известно по нему самому
     const logPrep = (stage, why) => { const e = {stage, why, t: Math.round(performance.now()), y: Math.round(window.pageYOffset), hp: +hp().toFixed(3)}; fp.log.push(e); A.bc && A.bc('fly', stage + ': ' + why); };
-    function flyData(why) { const f = flyEng(); if (!f || dead || fp.data || !FLd) return !!fp.data; fp.data = true; f.preload(); logPrep('данные', why); return true; }
+    function flyData(why, urgent) { const f = flyEng(); if (!f || dead || !FLd) return !!fp.data; if (fp.data) { if (urgent) f.preload(true); return true; } fp.data = true; f.preload(!!urgent); logPrep('данные', why); return true; }          // urgent — по положению пользователя: основная сцена уступает сеть
     function flyGl(why) {
       const f = flyEng(); if (!f || dead || fp.gl || !FLd) return !!fp.gl;
-      flyData(why); fp.gl = true; A.flyWarm = true; ensureClean(); f.activate(); logPrep('графика', why);
+      flyData(why, true); fp.gl = true; A.flyWarm = true; ensureClean(); f.activate(); logPrep('графика', why);
       if (!pm()) A.flyNear = true;                                  // компьютер: уменьшенные копии кадров пролёта (они малы) разворачиваются сразу после включения, а не когда пролёт уже начался — иначе при первой быстрой прокрутке герой→журнал полных ключей рядом нет, копий тоже нет, и кадры идут рывками
       return true;
     }
@@ -434,7 +434,7 @@
         else if (h >= P.glForce) prepareFly(true, 'положение ' + Math.round(h * 100) + ' % пути');
         else if (h >= P.dataAt && e < P.eta) prepareFly(true, 'скорость: до читалки ' + Math.round(e) + ' мс');
         else {
-          if (!fp.data && h >= P.dataAt) { if (flyEng()) flyData('положение ' + Math.round(h * 100) + ' % пути'); }
+          if (h >= P.dataAt && !(fp.data && fp.dataUrgent)) { if (flyEng()) { flyData('положение ' + Math.round(h * 100) + ' % пути', true); fp.dataUrgent = true; } }
           if (fp.data && h >= P.glSoft && !softKick) { softKick = true; PF.kick(); }          // дошли до порога мягкой подготовки: диспетчер проверит условия сразу, а не по таймеру
         }
       } else if (!cleanEl) ensureClean();
@@ -444,7 +444,7 @@
     function prepInit() {
       if (!FLd || flat() || pflat()) return;
       let miss = 0; const gone = id => { if (A.jar && A.jar.fly && !flyEng()) { PF.cancel(id); return true; } if (++miss > 60) { PF.cancel(id); return true; } return false; };          // движок мёртв (нет WebGL) или так и не появился — задача снимается, а не ждёт вечно
-      PF.task(() => { flyData('простой после вступления'); return false; }, {id: 'fly-data', prio: 3, light: true, needs: () => { if (fp.data || dead) return false; if (gone('fly-data')) return false; const cn = navigator.connection; return !!flyEng() && !(cn && cn.saveData) && !(A.jarNet && A.jarNet.hero > 0); }});
+      PF.task(() => { flyData('простой после вступления'); return false; }, {id: 'fly-data', prio: 3, light: true, needs: () => { if (fp.data || dead) return false; if (gone('fly-data')) return false; const cn = navigator.connection; return !!flyEng() && !(cn && cn.saveData); }});          // основная сцена ещё качает кадры — данные идут в половину параллелизма (jar.js → lanesNow)
       PF.task(() => { flyGl('простой, положение ' + Math.round(hp() * 100) + ' % пути'); return false; }, {id: 'fly-gl', prio: 3, needs: () => { if (fp.gl || dead) return false; if (gone('fly-gl')) return false; return !!flyEng() && fp.data && hp() >= PREP().glSoft; }});
     }
 

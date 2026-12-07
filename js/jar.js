@@ -226,15 +226,15 @@
   /* НАСТРОЙКА ПАРАЛЛЕЛИЗМА И СТАРТОВОГО КАЧЕСТВА — один объект (PERFORMANCE-V2, этапы 4 и 7). Числа — стартовые, для испытаний на реальных компьютерах; менять здесь, а не по коду.
        lanes     — сетевых запросов одновременно у движка (раньше 14 на ПК и 8 на телефоне при HTTP/2: на слабом ноутбуке десятки ответов разом = десятки Blob и разворачиваний в одном потоке);
        decoders  — одновременных разворачиваний ключа в ImageBitmap → текстуру (раньше 3 на ПК и 2 на телефоне); lowDec — то же для уменьшенных копий (малы, идут в стороне);
-       preload   — запросов, пока второй движок только предзагружает данные (без WebGL): пока основная сцена ещё что-то качает — половина (но не меньше 1); upq — сколько развёрнутых кадров ждут заливки в видеопамять
+       preload   — запросов, пока второй движок только предзагружает данные (без WebGL): пока основная сцена ещё что-то качает — половина (но не меньше 1), как только пользователь подъехал (срочная подготовка) — все; upq — сколько развёрнутых кадров ждут заливки в видеопамять
                    (больше — копятся ImageBitmap и память);
        res       — стартовый масштаб холста, который включается с началом движения (в покое холст по-прежнему полный: restoreQ возвращает 1,0); edge — шаги уточнения кромок (1 — сразу 7);
        govSlow   — сколько подряд медленных кадров движения нужно регулятору нагрузки, чтобы шагнуть ниже (раньше везде 24 — на слабом ноутбуке это ≈ 1,5 с рывков до первой реакции).
      ?perf=lanes:6,dec:2,low:1,pre:3,upq:4,res:0.85,gov:12 — переопределение для замеров (только для текущего профиля). */
   const CFG = {
     pc: {high: {lanes: 8, decoders: 3, lowDec: 2, preload: 4, upq: 6, res: 1, edge: 0, govSlow: 24},
-         mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 2, upq: 3, res: 0.9, edge: 0, govSlow: 16},
-         low:  {lanes: 2, decoders: 1, lowDec: 1, preload: 1, upq: 2, res: 0.82, edge: 1, govSlow: 12}},
+         mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 3, upq: 3, res: 0.9, edge: 0, govSlow: 16},
+         low:  {lanes: 2, decoders: 1, lowDec: 1, preload: 2, upq: 2, res: 0.82, edge: 1, govSlow: 12}},
     phone: {lanes: 8, decoders: 2, lowDec: 1, preload: 4, upq: 2, res: 1, edge: 0, govSlow: 12},          // телефон — как было (LANES[1] = 8, DECODERS_P = 2): класс устройства его не меняет
     grow: {start: 3, step: 4, everyMs: 220}                                                                // пролёт после активации: окно ключей в видеопамяти растёт от ±3 шагами по 4 (раз в 220 мс простоя), а не заливается разом
   };
@@ -307,7 +307,7 @@
          glGate   — «графический движок готов» (self.activate): контекст WebGL, шейдеры, разворачивание ближайших ключей, окно ключей в видеопамяти растёт постепенно (growR). Предзагрузка активацию не блокирует:
                     она не держит ни очередь, ни главный поток (никаких разворачиваний), а общие данные (дорожка камеры, метка) берутся из того же запроса.
        Герой (не пролёт) открыт целиком сразу. Совместимость: self.warm() = preload + activate (так вызывали раньше). */
-    let dirSign = 1, dataGate = !FLY, glGate = !FLY;
+    let dirSign = 1, dataGate = !FLY, glGate = !FLY, dataUrgent = false;          // dataUrgent — данные запросил не простой, а положение пользователя (он подъезжает): основная сцена уступает сеть
     let growR = FLY ? CFG.grow.start : 1e9, growT = 0;                                  // пролёт: окно ключей, которое разрешено разворачивать (растёт после активации, см. pumpDecode)
 
     /* ---- живой шар: вращается сам (≈ 7,5°/с, 60 fps) только в статике — на финальном экране героя с текстом (cp ≥ 0,995); на курсор не реагирует; во всей скролл-анимации (и когда её остановили посередине) стоит на месте: раньше вращение продолжалось на паузах и баночка подлагивала от лишних проходов шара (js/jar-gl.js рисует его поверх кадра зала с учётом глубины) ---- */
@@ -398,7 +398,7 @@
     }
     /* сколько запросов можно держать сейчас: у героя и у включённого пролёта — CFG.lanes; у пролёта, который только предзагружает данные, — CFG.preload (а пока герой ещё качает свои кадры — вдвое меньше) */
     const net = () => { (A.jarNet || (A.jarNet = {hero: 0, fly: 0}))[FLY ? 'fly' : 'hero'] = inflight; };
-    const lanesNow = () => { const c = PROF(isPortrait()); if (!FLY || glGate) return c.lanes; return A.jarNet && A.jarNet.hero > 0 ? Math.max(1, c.preload >> 1) : c.preload; };
+    const lanesNow = () => { const c = PROF(isPortrait()); if (!FLY || glGate) return c.lanes; return A.jarNet && A.jarNet.hero > 0 && !dataUrgent ? Math.max(1, c.preload >> 1) : c.preload; };
     function pump() {
       if (dead || !canFetch || !dataGate) return;
       const lanes = lanesNow();
@@ -407,7 +407,7 @@
         const {key, k} = j, g = gen;
         busy[key][k] = 1; inflight++; net();
         fetch(urls(key, k), {priority: k === 0 || Math.abs(k - kNear(cp)) < 3 || (FLY && (k === NH - 1 || pT > 0)) ? 'high' : 'low'}).then(r => { if (!r.ok) throw new Error('http'); return r.blob(); })
-          .then(b => { if (g !== gen) return; blobs[key][k] = b; busy[key][k] = 2; inflight--; net(); if (key === 'c') loadedKeys++; dirty = true; schedule(); pumpDecode(); pump(); if (!FLY && !inflight && A.perf) A.perf.kick(); })
+          .then(b => { if (g !== gen) return; blobs[key][k] = b; busy[key][k] = 2; inflight--; net(); if (key === 'c') { loadedKeys++; if (loadedKeys === NH && A.bc) A.bc('keys', (FLY ? 'fly ' : 'hero ') + NH + ' ключей за ' + Math.round((performance.now() - born) / 100) / 10 + ' с'); } dirty = true; schedule(); pumpDecode(); pump(); if (!FLY && !inflight && A.perf) A.perf.kick(); })
           .catch(() => { if (g !== gen) return; busy[key][k] = 3; inflight--; net(); pump(); });
       }
     }
@@ -660,7 +660,7 @@
       const pair = hall.draw(pc, 0, !window.__ASTREYA_NOAA, {jk, lift});                          // сглаживание кромок — всегда, когда кадр строится перепроекцией (между ключами): раньше только в движении, а в покое сцену подтягивало к ключу (без перепроекции); теперь покой бывает между ключами, и без сглаживания кромки по глубине шли «лесенкой»
       if (!pair) return false;
       lastDraw = {ka: pair.ka, kb: pair.kb, t: pair.t, single: !!pair.single};
-      if (!firstDrawn) { firstDrawn = true; if (!FLY && A.perf) A.perf.set('heroDrawn', true); const intro = cp < 0.02 && !FLY; unveiled(() => { if (intro) root.classList.add('ar-intro'); root.classList.add('ready'); }, FLY); }
+      if (!firstDrawn) { firstDrawn = true; if (A.bc) A.bc('draw', (FLY ? 'fly ' : 'hero ') + 'первый кадр на ' + Math.round((performance.now() - born) / 100) / 10 + ' с (ключей ' + loadedKeys + '/' + NH + ')'); if (!FLY && A.perf) A.perf.set('heroDrawn', true); const intro = cp < 0.02 && !FLY; unveiled(() => { if (intro) root.classList.add('ar-intro'); root.classList.add('ready'); }, FLY); }
       if (jar) {
         const ok = jar.draw(pc, pair, {jk, lift, ground, halo, fixed: FLY ? 0 : -1, base: FLY, skip: FLYBAKE}); lastJarOk = ok;
         if (FLY && A.flyOnDraw && flyCam && jar.proj) { try { A.flyOnDraw(pc, flyCam.view(pc), jar.proj); } catch (e) { /* — */ } }       // живая книга встаёт по той же камере, что и кадр
@@ -833,7 +833,8 @@
     sizeCanvas();
     const boot = () => initGL().then(() => { if (!dead) { pumpDecode(); schedule(); } }).catch(e => { root.classList.add('jar-off'); heroOff(); if (FLY) root.setAttribute('data-fly-why', 'ошибка запуска: ' + (e && e.message || e)); dead = true; });
     /* этап A: данные (без WebGL). Дорожка камеры, метка и текстуры шара — заранее, они малы; затем ключи (pump) */
-    function openData() {
+    function openData(urgent) {
+      if (urgent) dataUrgent = true;
       if (dataGate) return; dataGate = true; A.bc && A.bc('fly', 'данные');
       if (FLY) { camJson(dirOf()).catch(() => {}); if (ds.lbl && !FLYBAKE) lblBlob().catch(() => {}); if (ds.sa && ds.sn) sphBlobs().catch(() => {}); }
       pump();
@@ -851,7 +852,7 @@
       govForce(k) { resScale = k; sizeCanvas(); armRestore(); schedule(); },          // для проверок: как если бы регулятор нагрузки снизил холст до k; через ≈ 1,4 с покоя он должен вернуться к полному
       /* для проверок: только уменьшенные копии (полные кадры и спрайты выгружены и не разворачиваются) — так выглядит прокрутка, пока рядом нет полных кадров */
       lowOnly(on) { lowOnlyF = !!on; if (on && hall) { for (let k = 0; k < NH; k++) { if (resident[k]) { hall.dropKey(k); resident[k] = 0; } if (resJ[k] && jar) { jar.dropSprite(k); resJ[k] = 0; } } } dirty = true; schedule(); },
-      fly: FLY, preload() { if (FLY) openData(); }, activate() { if (FLY) openGL(); }, warm() { if (FLY) openGL(); }, gates: () => ({data: dataGate, gl: glGate, ready: !!hall && firstDrawn, loaded: loadedKeys, n: NH}),          // preload — этап A (данные, без WebGL), activate — этап B (графика), warm — оба, как раньше
+      fly: FLY, preload(urgent) { if (FLY) { openData(urgent); if (urgent) pump(); } }, activate() { if (FLY) openGL(); }, warm() { if (FLY) openGL(); }, gates: () => ({data: dataGate, gl: glGate, ready: !!hall && firstDrawn, loaded: loadedKeys, n: NH}),          // preload — этап A (данные, без WebGL), activate — этап B (графика), warm — оба, как раньше
       /* телефон: пока читатель далеко от этого движка (герой — когда он погас, пролёт — когда журнал уже открыт), его видеопамять отдаётся: полные кадры, уменьшенные копии, спрайты, холсты в 2×2.
          Пролёт оставляет последний кадр целиком и три последних уменьшенных (подложка под журналом). trim(false) — всё разворачивается снова от положения (первыми — ближайшие кадры); ready() — можно ли нарисовать текущее положение */
       shrink(n) {                                                                      // вернулись выше конца героя: ключи пролёта дальше первых n (и их копии) отдаём — на подъезде к концу героя они развернутся снова
