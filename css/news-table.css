@@ -9,42 +9,44 @@
    (assets/news/news-shadow-*.webp); сама газета получает лишь тонкую контактную тень, светлую кромку и блик света окна. */
 
 /* ---------- помещение вокруг стола (вместо прежней «дымки») ----------
-   Дальний край пола больше не растворяется в молочный фон: на его северной кромке стоит настоящая СТЕНА — вертикальная плоскость (assets/news/wall.webp, рендер Blender: tools/news-assets/news_wall.py + news_wall_post.py;
-   штукатурка со шпателем, травертиновый плинтус 12 см, мягкая тень растений слева-спереди; цвет — той же гаммы, что у пола). Плоскость 6000×2400 px (1 px = 0,5 мм) стоит на --wall-y севернее оси стола, низ — на уровне пола (z = −1000);
+   Дальний край пола больше не растворяется в молочный фон: на его северной кромке стоит настоящая СТЕНА — вертикальная плоскость (assets/news/wall.webp / wall-l.webp (DPR 2) / wall-m.webp (телефон), рендер Blender: tools/news-assets/news_wall.py + news_post.py wall;
+   известковая венецианская штукатурка (микрозерно, мазки шпателя, разводы, шёлковый блеск), травертиновый плинтус 12 см с фаской, мягкие тени вещей и ветки от окна слева-спереди; цвет — той же гаммы, что у пола). Плоскость 3600×1700 px (1 px = 0,5 мм; на телефоне 2200×1400) стоит на --wall-y севернее оси стола, низ — на уровне пола (z = −1000);
    пол обрезан по этой же линии (.np-table начинается на --wall-y), так что «стена — пол» — одна линия без шва, а наклон и перспектива у них общие при любом положении камеры (rx 54° → 0°).
    Стена и вещи живут в камере-двойнике .np-cam-bg (те же --rx/--ty/--tz, отдельный 3D-контекст; рисуется ПОСЛЕ пола .np-cam-fl — постамент, плинтус и всё на нём стоят на полу и закрывают его, а тень постамента на полу лежит в камере пола, под ними): плоскость стены не пересекается с плоскостями стола и пола, поэтому браузер не режет их при сортировке по глубине
    (в Chrome пересечение у кромки пола стирало кусок пола). Низ стены уходит на 4 px под пол — шва нет. Светлая полоса AO вдоль плинтуса (.np-wao) лежит на полу и гасит лёгкое осветление северных пикселей пола
    (в рендере пола его край чуть светлеет к плоскому цвету). Когда камера лежит (rx = 0, чтение), стена стоит строго ребром — её скрываем (как колонну и торец стекла). */
-.np{--wall-y:-1000px;--wall-w:6000px;--wall-h:2400px}
+.np{--wall-y:-1000px;--wall-w:3600px;--wall-h:1700px}
 .np .np-pic{display:contents}
 .np .np-wall{position:absolute;left:50%;top:50%;width:var(--wall-w);height:var(--wall-h);max-width:none;margin:calc(var(--wall-h) * -1) 0 0 calc(var(--wall-w) * -.5);transform-origin:50% 100%;
   transform:translate3d(0,var(--wall-y),calc(var(--tbl-h) * -1 - 4px)) rotateX(-90deg);display:block;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 .np .np-wao{position:absolute;left:50%;top:50%;width:var(--wall-w);height:760px;margin:var(--wall-y) 0 0 calc(var(--wall-w) * -.5);pointer-events:none;transform:translateZ(calc(var(--tbl-h) * -1 + 1px));
   background:linear-gradient(180deg,rgba(78,56,28,.30) 0,rgba(78,56,28,.20) 6%,rgba(78,56,28,.11) 16%,rgba(78,56,28,.055) 32%,rgba(78,56,28,.02) 58%,rgba(78,56,28,0) 100%)}
-.np .np-cam.is-flat .np-wall,.np .np-cam.is-flat .np-wao,.np .np-cam-bg.is-flat{display:none}
-/* ---------- предметы в комнате: настоящие объёмные грани (src/news-room.js), а не рисунок на стене ----------
+.np .np-cam.is-flat .np-wall,.np .np-cam.is-flat .np-wao,.np .np-cam-bg.is-flat,.np .np-cam-sc.is-flat{display:none}
+/* ---------- предметы в комнате: рендер Blender с настоящими материалами, расставленный как настоящие тела в пространстве (src/news-room.js) ----------
    Группа .np-wg стоит у подножия стены (начало — на оси стола, у линии стена—пол); каждая грань — плоский элемент, поставленный в пространстве матрицей matrix3d. Стена и пол — плоскости (так и должно быть),
-   всё, что стоит перед ними (плинтус, полка, книги, ваза, шар, ветка), — отдельные тела с глубиной: параллакс настоящий. Тени вещей на стене запечены в wall.webp (тень лежит на плоскости стены). */
+   всё, что стоит перед ними (постамент, ваза, шар, книги, ветка), — отдельные тела с глубиной: параллакс настоящий. Тени вещей на стене запечены в wall*.webp (тень лежит на плоскости стены, как и должна). */
 .np .np-wg{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;transform:translate3d(var(--wg-dx,0px),var(--wall-y),calc(var(--tbl-h) * -1))}
 .np .nr-f{position:absolute;left:0;top:0;display:block;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;pointer-events:none}
-.np .nr-tr{background-image:url(../assets/news/floor.webp?v=8cb6dd23);background-size:4800px 3200px;background-color:#c9b99f}
-.np .nr-tr::after{content:"";position:absolute;inset:0;background:rgba(36,26,12,var(--sh,0))}
-.np .nr-lv,.np .nr-lf,.np .nr-st{backface-visibility:visible;-webkit-backface-visibility:visible}   /* тела вращения рисуются с обеих сторон: грани у силуэта, повёрнутые к камере ребром, не оставляют дыр — задние закрыты передними по глубине */
-.np .nr-lf{background:linear-gradient(90deg,transparent calc(50% - 1.5px),#5b5a33 calc(50% - 1.5px),#7b7747 calc(50% + 1.5px),transparent calc(50% + 1.5px)) 0 0/100% 18.03% no-repeat}      /* верхние 18 % плоскости — черешок (3 px), ниже — пластина листа */
-.np .nr-lf::before{content:"";position:absolute;left:0;right:0;bottom:0;top:18.03%;border-radius:50% 50% 50% 50% / 70% 70% 30% 30%;background:var(--lg)}      /* пластина: яйцо, острее к основанию; форма — радиусом скругления (без clip-path: каждая маска — отдельная поверхность отрисовки, сотня масок ставила кадр на секунды) */
-.np .nr-st{background:linear-gradient(90deg,#6b5a38,#8a7a52)}
-.np .nr-fs{background:none}      /* тень постамента на полу: только box-shadow, сам элемент закрыт постаментом */
-.np .nr-mouth{border-radius:50%;background:radial-gradient(closest-side,#3f362b 0,#5a4f40 70%,#efe7d3 74%,#d9cfb4 100%)}
+.np .nr-lf,.np .nr-st{backface-visibility:visible;-webkit-backface-visibility:visible}   /* лист и стебель видны с обеих сторон */
+.np .nr-pl{background-size:100% 100%;background-repeat:no-repeat}                       /* грани постамента: запечённый рендер (травертин, фаски, тени) */
+.np .nr-ps{background-image:url(../assets/news/plinth-s.webp?v=70b057f2)}.np .nr-pw{background-image:url(../assets/news/plinth-w.webp?v=70b057f2)}.np .nr-pt{background-image:url(../assets/news/plinth-t.webp?v=70b057f2)}
+.np .nr-sc{max-width:none;max-height:none}                                            /* общее правило img{max-width:100%} сжало бы кадр до ширины группы (0) */
+.np .nr-st{background:url(../assets/news/bark.webp?v=70b057f2) 0 0/100% 256px repeat-y}              /* кора стебля: 24×256 px вдоль ленты */
+.np .nr-lf{background:url(../assets/news/leaves.webp?v=70b057f2) calc(var(--c) * 25%) calc(var(--r) * 50%)/500% 300% no-repeat}      /* атлас 5 форм × 3 тона; верхние 18 % ячейки — черешок */
+.np .nr-fs{background:url(../assets/news/plinth-floor.webp?v=70b057f2) 0 0/100% 100% no-repeat}      /* тень постамента на полу (RGBA) */
 .np.np-lo .nr-x{display:none}
-@media (max-width:860px){.np{--wg-dx:-520px}.np .nr-tp{display:none}}      /* на телефоне верхние листья ветки уходили бы под кнопки шапки (телефон, поиск, меню) — самые высокие не показываем */
+@media (max-width:860px){.np{--wg-dx:-520px;--wall-w:2200px;--wall-h:1400px}.np .nr-tp{display:none}.np .nr-lf{background-image:url(../assets/news/leaves-m.webp?v=70b057f2)}.np .nr-ps{background-image:url(../assets/news/plinth-s-m.webp?v=70b057f2)}.np .nr-pw{background-image:url(../assets/news/plinth-w-m.webp?v=70b057f2)}.np .nr-pt{background-image:url(../assets/news/plinth-t-m.webp?v=70b057f2)}}      /* телефон: узкая стена, облегчённые грани; верхние листья ветки ушли бы под кнопки шапки — не показываем */
 /* очень широкое окно (от 2300 px): плоскости пола и стены уже окна — по бокам они продолжаются зеркальными копиями (шов зеркальный, стык не виден); на обычных экранах эти слои не создаются и ничего не качают */
-@media (min-width:2300px){
-  .np .np-table{overflow:visible;-webkit-clip-path:inset(0 -4800px 0 -4800px);clip-path:inset(0 -4800px 0 -4800px)}
-  .np .np-table::before,.np .np-table::after{content:"";position:absolute;top:calc(-1600px - var(--wall-y));width:4800px;height:3200px;background:url(../assets/news/floor.webp?v=8cb6dd23) 0 0/100% 100% no-repeat;pointer-events:none}
-  .np .np-table::before{left:-4800px;transform:scaleX(-1)}.np .np-table::after{left:4800px;transform:scaleX(-1)}
-  .np .np-cam-bg::before,.np .np-cam-bg::after{content:"";position:absolute;left:50%;top:50%;width:var(--wall-w);height:var(--wall-h);margin:calc(var(--wall-h) * -1) 0 0 calc(var(--wall-w) * -.5);transform-origin:50% 100%;background:url(../assets/news/wall.webp?v=8cb6dd23) 0 0/100% 100% no-repeat;pointer-events:none}
+/* стена уже окна от 1700 px (при 3600 px сцены край ±1800 у линии стена—пол виден на широком экране): по бокам — зеркальные копии (шов зеркальный, не виден) */
+@media (min-width:1700px){
+  .np .np-cam-bg::before,.np .np-cam-bg::after{content:"";position:absolute;left:50%;top:50%;width:var(--wall-w);height:var(--wall-h);margin:calc(var(--wall-h) * -1) 0 0 calc(var(--wall-w) * -.5);transform-origin:50% 100%;background:url(../assets/news/wall.webp?v=70b057f2) 0 0/100% 100% no-repeat;pointer-events:none}
   .np .np-cam-bg::before{transform:translate3d(calc(var(--wall-w) * -1),var(--wall-y),calc(var(--tbl-h) * -1 - 4px)) rotateX(-90deg) scaleX(-1)}
   .np .np-cam-bg::after{transform:translate3d(var(--wall-w),var(--wall-y),calc(var(--tbl-h) * -1 - 4px)) rotateX(-90deg) scaleX(-1)}
+}
+@media (min-width:2300px){
+  .np .np-table{overflow:visible;-webkit-clip-path:inset(0 -4800px 0 -4800px);clip-path:inset(0 -4800px 0 -4800px)}
+  .np .np-table::before,.np .np-table::after{content:"";position:absolute;top:calc(-1600px - var(--wall-y));width:4800px;height:3200px;background:url(../assets/news/floor.webp?v=70b057f2) 0 0/100% 100% no-repeat;pointer-events:none}
+  .np .np-table::before{left:-4800px;transform:scaleX(-1)}.np .np-table::after{left:4800px;transform:scaleX(-1)}
 }
 
 /* ---------- настоящий объёмный стол ----------
@@ -64,26 +66,19 @@
 
 /* ---------- стол: колонна, столешница, торец стекла ---------- */
 .np .np-t3{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;pointer-events:none}
-/* подставка — настоящий объём: призма из граней по кругу (24 грани по 15°, с юга видны 11: --i от −5 до 5; --k — номер среза в общей полосе leg-strip.webp).
-   Три яруса на одной оси, все грани стоят вертикально и смотрят наружу (backface-visibility: hidden — задняя половина не рисуется):
-     воротник  R 300 (грань 80 px, apothem 298), высота 60: z −44 … −104     — <u>
-     ствол     R 240 (грань 64 px, apothem 238), высота 866: z −104 … −970   — b::before, каннелюры (24 желоба) запечены в текстуру
-     плинт     R 320 (грань 85 px, apothem 317), высота 30: z −970 … −1000   — b::after (на полу)
-   Текстура — одна полоса 1650×1434 (11 ортогональных видов с азимутов 105…255°, 1 px = 2/3 px страницы, на вид — 100 px): каждая грань берёт из своего вида центральный срез,
-   поэтому свет окна слева сверху правильно ложится по кругу. Верх воротника (.np-pcap, диск R 300 под стеклом, z −44,5) и верх плинта (.np-ppl, диск R 320, z −970) — рендеры сверху.
-   np-lo / html.lite: ствол — плоскость .np-leg (column.webp), воротник и диски — призма и крышка (см. «слабое устройство» ниже). */
+/* подставка — настоящий объём: призма из 32 граней по кругу (src/news-room.js: pedHTML), три яруса на одной оси — воротник (латунь, R 300, z −44 … −104), ствол (травертин, R 244, −104 … −970), плинт (R 320, −970 … −1000, на полу).
+   Каждая грань — вертикальная плоскость <i.np-cu> (backface-visibility: hidden — задняя половина не рисуется); текстура — срез ОДНОГО рендера колонны (ped.webp, на телефоне ped-m.webp): размеры и сдвиг фона посчитаны на сервере
+   (грань под азимутом θ берёт срез x = R·sin θ, растянутый на 1/cos θ) — свет окна слева падает по кругу, стыки граней не видны. Верх воротника (.np-pcap, латунный диск R 300 под стеклом, z −44,5) и верх плинта (.np-ppl, диск R 320, z −970) — рендеры сверху;
+   у пола — мягкая контактная тень (.np-fc в камере пола). Колонна одинаково объёмна на любом устройстве: слабые устройства (np-lo, html.lite) облегчают только торец стекла. */
 .np .np-ped{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
-.np .np-ped b{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transform:rotateZ(calc(var(--i) * 15deg))}
-.np .np-ped b::before,.np .np-ped b::after,.np .np-ped u{content:"";display:block;position:absolute;transform-origin:50% 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-image:url(../assets/news/leg-strip.webp?v=8cb6dd23);background-repeat:no-repeat;background-size:1100px 956px}
-.np .np-ped u{left:-40px;top:298px;width:80px;height:60px;transform:translateZ(-44px) rotateX(-90deg);background-position:calc(var(--k) * -100px - 10px) 0}
-.np .np-ped b::before{left:-32px;top:238px;width:64px;height:866px;transform:translateZ(-104px) rotateX(-90deg);background-position:calc(var(--k) * -100px - 18px) -60px}
-.np .np-ped b::after{left:-42.5px;top:317px;width:85px;height:30px;transform:translateZ(-970px) rotateX(-90deg);background-position:calc(var(--k) * -100px - 7.5px) -926px}
+.np .np-ped b{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.np .np-cu{position:absolute;transform-origin:50% 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-image:url(../assets/news/ped.webp?v=70b057f2);background-repeat:no-repeat;pointer-events:none}
+.np .np-cu.ll{display:none}.np.np-lo .np-cu.lh,html.lite .np .np-cu.lh{display:none}.np.np-lo .np-cu.ll,html.lite .np .np-cu.ll{display:block}      /* слабое устройство — облегчённый набор граней (43 слоя вместо 67), объём тот же */
 .np .np-pcap,.np .np-ppl{position:absolute;background:0 0/100% 100% no-repeat}
-.np .np-pcap{left:-320px;top:-320px;width:640px;height:640px;transform:translateZ(-44.5px);background-image:url(../assets/news/leg-cap.webp?v=8cb6dd23)}
-.np .np-ppl{left:-340px;top:-340px;width:680px;height:680px;transform:translateZ(-970px);background-image:url(../assets/news/leg-plinth.webp?v=8cb6dd23)}
-/* запасная плоскость (только для слабых устройств): вертикальная плоскость 680×956 с одной картинкой, низ на полу, верх под стеклом */
-.np .np-leg{display:none;position:absolute;left:-340px;top:calc((var(--tbl-h) - 44px) * -1);width:680px;height:calc(var(--tbl-h) - 44px);transform-origin:50% 100%;transform:translateZ(calc(var(--tbl-h) * -1)) rotateX(-90deg);
-  background:url(../assets/news/column.webp?v=8cb6dd23) 0 0/100% 100% no-repeat}
+.np .np-pcap{left:-320px;top:-320px;width:640px;height:640px;transform:translateZ(-44.5px);background-image:url(../assets/news/leg-cap.webp?v=70b057f2)}
+.np .np-ppl{left:-340px;top:-340px;width:680px;height:680px;transform:translateZ(-970px);background-image:url(../assets/news/leg-plinth.webp?v=70b057f2)}
+.np .np-fc{position:absolute;left:-620px;top:-620px;width:1240px;height:1240px;border-radius:50%;pointer-events:none;transform:translateZ(calc(var(--tbl-h) * -1 + 1px));background:radial-gradient(closest-side at 54% 48%,rgba(38,28,14,.62) 0,rgba(38,28,14,.46) 30%,rgba(38,28,14,.20) 58%,rgba(38,28,14,.06) 82%,transparent 100%)}      /* контактная тень колонны на полу */
+@media (max-width:860px){.np .np-cu{background-image:url(../assets/news/ped-m.webp?v=70b057f2)}}
 /* стекло: прозрачный диск R 700 — окно отражается мягкой светлой полосой у левого-верхнего края (с переплётом), зеленоватая толща, светлая кромка-фаска по окружности */
 .np .np-gl{position:absolute;left:-700px;top:-700px;width:1400px;height:1400px;border-radius:50%;transform:translateZ(-4px);
   background:linear-gradient(112deg,transparent 14%,rgba(255,255,255,.26) 22%,rgba(255,255,255,.07) 38%,transparent 46%),linear-gradient(90deg,transparent 29%,rgba(120,150,138,.20) 29.4%,transparent 30%),radial-gradient(circle closest-side,rgba(130,176,152,.08) 97%,rgba(210,236,222,.0) 100%);
@@ -95,14 +90,9 @@
   background:linear-gradient(rgba(0,0,0,var(--sh)),rgba(0,0,0,var(--sh))),linear-gradient(180deg,rgba(240,249,244,.80) 0,rgba(176,208,194,.46) 10%,rgba(138,178,160,.34) 50%,rgba(168,204,190,.48) 90%,rgba(240,249,244,.78) 100%)}
 /* камера «лежит» (rx = 0, идёт чтение): вертикальные плоскости колонны и торца видны строго с ребра — их не видно, зато такая вырожденная плоскость ломала сортировку 3D
    (по линии пересечения с плоскостью под газетой поперёк разворота проступала светлая полоса) — прячем; заодно в чтении на два десятка композиторных слоёв меньше */
-.np .np-cam.is-flat .np-ped,.np .np-cam.is-flat .np-leg,.np .np-cam.is-flat .np-wl{display:none}
-/* слабое устройство (np-lo — по замеру кадров, и html.lite): объём остаётся, меняется только число слоёв.
-   Ствол и плинт — одна вертикальная плоскость (column.webp: цилиндр с любого наклона даёт тот же силуэт — прямоугольник), воротник — по-прежнему призма из граней (<u>) с круглой крышкой (.np-pcap, эллипс по перспективе)
-   и толщиной, диск плинта на полу (.np-ppl) — так золотая подложка под стеклом на любом положении камеры круглое тело, а не плоская вставка на картинке колонны. Верх плоскости (воротник, 60 px) обрезан — его рисует призма.
-   Торец стекла — передняя половина хорд (19 из 36). */
-.np.np-lo .np-ped b::before,.np.np-lo .np-ped b::after,html.lite .np .np-ped b::before,html.lite .np .np-ped b::after{display:none}
-.np.np-lo .np-wl b:nth-child(-n+9),.np.np-lo .np-wl b:nth-child(n+29),html.lite .np .np-wl b:nth-child(-n+9),html.lite .np .np-wl b:nth-child(n+29){display:none}      /* торец стекла — только передняя половина (19 хорд из 36, они маленькие): толщина стекла видна на любом наклоне без больших полупрозрачных слоёв */
-.np.np-lo .np-leg,html.lite .np .np-leg{display:block;clip-path:inset(60px 0 0 0);transform:translateY(240px) translateZ(calc(var(--tbl-h) * -1)) rotateX(-90deg)}      /* плоскость ствола — на передней касательной цилиндра (R 240 px к зрителю): её низ у пола совпадает с нижней точкой дуги основания, чёрный центр диска плинта за ней не виден */
+.np .np-cam.is-flat .np-ped,.np .np-cam.is-flat .np-wl{display:none}
+/* слабое устройство (np-lo — по замеру кадров, и html.lite): объём остаётся, меняется только число слоёв: торец стекла — передняя половина хорд (19 из 36, они маленькие): толщина стекла видна на любом наклоне без больших полупрозрачных слоёв. */
+.np.np-lo .np-wl b:nth-child(-n+9),.np.np-lo .np-wl b:nth-child(n+29),html.lite .np .np-wl b:nth-child(-n+9),html.lite .np .np-wl b:nth-child(n+29){display:none}
 
 /* свет уже запечён в рендер пола — отдельный слой света (.np-light) не нужен */
 .np .np-light{display:none}
@@ -116,8 +106,8 @@
    разворот — 2140×1590 px, левый верх (−640; −460) (left −1,28·pw, top −0,6805·ph, width 4,28·pw, height 2,352·ph). Тень смещена вправо-вниз на ≈ (+800; +520) px при --pw = 500. */
 .np .np-shd{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transform:translateZ(calc(var(--tbl-h) * -1 + 1px));background:0 0/100% 100% no-repeat;transition:opacity .55s ease}
 .np .np-shd.is-on{opacity:1}
-.np .np-shd-c{left:calc(var(--pw) * -.368);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 3.36);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-closed.webp?v=8cb6dd23)}
-.np .np-shd-o{left:calc(var(--pw) * -.888);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 4.28);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-open.webp?v=8cb6dd23)}
+.np .np-shd-c{left:calc(var(--pw) * -.368);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 3.36);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-closed.webp?v=70b057f2)}
+.np .np-shd-o{left:calc(var(--pw) * -.888);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 4.28);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-open.webp?v=70b057f2)}
 
 /* ---------- газета на стекле ---------- */
 /* ОДИН слой под газетой (.np-book::before; второй псевдо-слой дороже: каждый — отдельная 3D-плоскость, ~5 мс на кадр листания при замедлении CPU ×4):

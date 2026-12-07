@@ -37,7 +37,7 @@
     const data = JSON.parse($('#np-data').textContent);
     const reduced = matchMedia('(prefers-reduced-motion: reduce) and (min-width: 100000px)').matches;      // системная настройка «уменьшить движение» не отключает ни пролёт, ни листание (как у журнала: решение владельца)
     const S = {mode: 'spread', pw: 500, ph: 676, p: reduced ? 1 : 0, P: 0, s: 0, cur: 0, hh: 84, filter: 'all', ov: null, drag: null, hand: false, moving: false, introDist: 1, stepPx: 400, flipDist: 0, holdDist: 0, exitDist: 0, hash: ''};
-    let leaves = [], edgeL, edgeR, raf = 0, last = 0, scrollRaf = 0, idleT = 0, snapT = 0, hashT = 0, glideRaf = 0, goal = null, glideDir = 0, sdir = 0, sY = window.pageYOffset, alive = true;
+    let leaves = [], edgeL, edgeR, sfL, sfR, raf = 0, last = 0, scrollRaf = 0, idleT = 0, snapT = 0, hashT = 0, glideRaf = 0, goal = null, glideDir = 0, sdir = 0, sY = window.pageYOffset, alive = true;
     if (reduced) root.setAttribute('data-np-static', '');
     /* стол: объёмная подставка (≈ 47 слоёв) и торец стекла (36 плоскостей) — только там, где кадры при движении камеры быстрые; иначе плоская ножка и кольцо у диска (np-lo). Анимации остаются все. Замер: первые 30 кадров движения камеры, медиана дольше 30 мс */
     (function tableGuard() {
@@ -92,7 +92,7 @@
       f._sh = sh; return f;
     }
     function build() {
-      leaves.forEach(L => L.el.remove()); [edgeL, edgeR].forEach(e => e && e.remove());
+      leaves.forEach(L => L.el.remove()); [edgeL, edgeR, sfL, sfR].forEach(e => e && e.remove());
       leaves = [];
       pageEls.forEach(p => p.remove());                                                // страницы переезжают из листов в листы: сначала освобождаем
       const n = nLeaves();
@@ -104,6 +104,7 @@
         book.appendChild(L.el); leaves.push(L);
       }
       edgeL = el('i', 'np-edge l'); edgeR = el('i', 'np-edge r'); book.appendChild(edgeL); book.appendChild(edgeR);
+      sfL = el('i', 'np-pile l'); sfR = el('i', 'np-pile r'); book.appendChild(sfL); book.appendChild(sfR);         // южные торцы стопок: настоящие вертикальные плоскости с линиями листов (толщина = число листов в стопке × ZS)
       const flipped = S.cur;
       leaves.forEach(L => { L.tf = L.f = L.k < flipped ? 1 : 0; });
       syncInert(true); paintAll(true);
@@ -167,7 +168,7 @@
         o.ltf.style.opacity = lt.toFixed(3); o.dkf.style.opacity = (abs <= 90 ? 0 : dk).toFixed(3); o.ltb.style.opacity = ltb.toFixed(3); o.dkb.style.opacity = (abs > 90 ? dkb : (.5 * sa)).toFixed(3);
       });
     }
-    const zOf = (L, f) => (f < .5 ? nLeaves() - L.k : L.k + 1) * .5;
+    const ZS = 1.0, zOf = (L, f) => (f < .5 ? nLeaves() - L.k : L.k + 1) * ZS;
     let shaded = [];
     function paintLeaf(L, force) {
       const f = clamp(L.f, -.05, 1.05), th = f * 180;
@@ -214,6 +215,7 @@
         edgeL.style.setProperty('--e', Math.min(nl, 5) * 1.25 + 'px'); edgeR.style.setProperty('--e', Math.min(n - nl, 5) * 1.25 + 'px');
         edgeL.style.opacity = f0 > .03 ? 1 : 0; edgeR.style.opacity = fl < .97 ? 1 : 0;
       } else { book.style.setProperty('--bx', '0px'); book.style.setProperty('--sl', '0px'); book.style.setProperty('--sr', '0px'); }
+      { const nlt = leaves.reduce((a, L) => a + clamp(L.f, 0, 1), 0), tr = (n - nlt) * ZS, tl = nlt * ZS; sfR.style.setProperty('--t', tr.toFixed(2) + 'px'); sfL.style.setProperty('--t', tl.toFixed(2) + 'px'); sfR.style.opacity = fl < .97 ? 1 : 0; sfL.style.opacity = S.mode === 'spread' && f0 > .03 ? 1 : 0; }
       // запечённая тень журнала на полу: закрытая — пока обложка закрыта, на последней странице и в режиме одной страницы; разворот — на остальных
       if (shdC) { const one = S.mode !== 'spread' || f0 < .5 || fl > .5; shdC.classList.toggle('is-on', one); shdO.classList.toggle('is-on', !one); }
     }
@@ -265,8 +267,16 @@
        Плоскости разных групп не пересекаются при сортировке по глубине (в Chrome пересечение у кромки пола стирало кусок пола, а сотня пересекающихся плоскостей в одном контексте делала кадр в разы дороже); проекция у всех одна и та же при любом положении камеры */
     const camSet = (k, v) => cams.forEach(c => c.style.setProperty(k, v)), camClr = k => cams.forEach(c => c.style.removeProperty(k)), camCls = (a, b) => cams.forEach(c => { c.classList.add(a); c.classList.remove(b); });
     const rigSet = (k, v) => { rig.style.setProperty(k, v); if (rig2) rig2.style.setProperty(k, v); }, rigClr = k => { rig.style.removeProperty(k); if (rig2) rig2.style.removeProperty(k); };
+    /* кадры «ваза + шар + книги» (Blender, углы rx = 54, 49, … 24°): по текущему наклону камеры нижний из двух соседних кадров показан целиком, верхний — с нарастающей непрозрачностью (без провала плотности при стыке) */
+    const sFr = $$('.nr-sc', root).map(el => [+el.dataset.rx, el]).sort((a, b) => b[0] - a[0]); let sFrK = '';
+    function blendStill(rx) {
+      if (!sFr.length) return; let j = sFr.length - 1, f = 0;
+      if (rx >= sFr[0][0]) j = -1; else if (rx > sFr[sFr.length - 1][0]) { j = 0; while (j + 1 < sFr.length && sFr[j + 1][0] >= rx) j++; f = (sFr[j][0] - rx) / (sFr[j][0] - sFr[j + 1][0]); }
+      const o = sFr.map((_, i) => j < 0 ? (i ? 0 : 1) : j >= sFr.length - 1 && f === 0 ? (i === sFr.length - 1 ? 1 : 0) : i === j ? 1 : i === j + 1 ? +f.toFixed(3) : 0), k = o.join(',');
+      if (k === sFrK) return; sFrK = k; sFr.forEach(([, el], i) => { el.style.opacity = o[i]; });
+    }
     function applyCam(p) {
-      const e = easeIO(clamp(p, 0, 1));
+      const e = easeIO(clamp(p, 0, 1)); blendStill(p >= .999 ? 0 : lerp(54, 0, e));
       if (p >= .999) { camCls('is-flat', 'is-moving'); camClr('--rx'); camClr('--tz'); camClr('--ty'); rigClr('--rgz'); rigClr('--rgx'); rigClr('--rgy'); }
       else {
         camCls('is-moving', 'is-flat');

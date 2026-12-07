@@ -3,7 +3,7 @@
    Страницы газеты собираются здесь статически (12 страниц: обложка, 5 разворотов, оборот); листы, камеру и физику листания строит js/news-paper.js.
    Без JS (и если нет CSS-3D) остаётся «Архив выпуска» — список всех материалов ссылками на отдельные страницы. */
 const S = require('../../js/shared.js');
-const {roomHTML, floorHTML} = require('../news-room.js');                 // полка, плинтус, книги, ваза, шар и ветка — настоящие объёмные предметы за столом (src/news-room.js)
+const {roomHTML, floorHTML, stillHTML, pedHTML} = require('../news-room.js');                 // полка, плинтус, книги, ваза, шар и ветка — настоящие объёмные предметы за столом (src/news-room.js)
 const {T, Traw} = require('../texts.js');
 const {esc, I, dparts} = S;
 
@@ -153,7 +153,7 @@ function newsPage(ctx, C, P) {
   const arch = news.map(n => `<li class="np-ai" data-cat="${n.category}" data-id="${n.id}">${tag(n)}${time(n)}<h3><a href="${C.nurl(P, n)}" data-np-open="${n.id}" data-track="news_open" data-place="archive">${esc(n.title)}</a></h3><p>${esc(n.excerpt)}</p><div class="np-ai-f">${(c => c ? `<a class="np-lnk sx-nact" href="${c.href}" ${c.attrs}>${esc(c.label)} ${I.arrow}</a>` : '')(ctaOf(ctx, C, P, n))}<a class="np-lnk" href="${C.nurl(P, n)}" data-np-open="${n.id}">${T('news.links.read')} ${I.arrow}</a>${where(n) ? `<button class="np-lnk" type="button" data-np-show="${n.id}">${T('news.links.inpaper')} ${where(n)}</button>` : ''}</div></li>`).join('');
 
   /* подставка стола — призма из граней по кругу (24 грани по 15°, с юга видны 7…17): ствол, плинт и воротник, каждая грань — срез общей полосы (assets/news/leg-strip.webp); верх воротника и верх плинта — диски. Стили — css/news-table.css */
-  const PED = `<span class="np-ped">${Array.from({length: 11}, (_, k) => `<b style="--i:${k - 5};--k:${k}"><u></u></b>`).join('')}<i class="np-pcap"></i><i class="np-ppl"></i></span>`;
+  const PED = pedHTML();                                         // колонна: призма из граней со срезами одного рендера (src/news-room.js)
   return `<div class="np" data-np data-np-n="${news.length}" data-np-issue="${esc(issueTxt)}">
     <section class="np-stage" data-np-stage aria-labelledby="np-title">
       <div class="np-sticky" data-np-sticky>
@@ -162,10 +162,12 @@ function newsPage(ctx, C, P) {
             <i class="np-wao"></i>
             <div class="np-table"><picture class="np-pic"><source media="(max-width:860px), (prefers-reduced-data:reduce)" srcset="${u('assets/news/floor-m.webp')}"><img class="np-floor" src="${u('assets/news/floor.webp')}" width="3200" height="2133" alt="" fetchpriority="high" decoding="async"></picture><i class="np-tex"></i><i class="np-light"></i></div>
             <div class="np-wg np-wgf">${floorHTML()}</div>
+            <div class="np-t3"><i class="np-fc"></i></div>
             <div class="np-rig np-rig-fl" data-np-rig2><i class="np-shd np-shd-c is-on" data-np-shd="c"></i><i class="np-shd np-shd-o" data-np-shd="o"></i></div>
           </div>
-          <div class="np-cam np-cam-bg" data-np-cambg data-np-cams aria-hidden="true"><picture class="np-pic"><source media="(max-width:860px), (prefers-reduced-data:reduce)" srcset="${u('assets/news/wall-m.webp')}"><img class="np-wall" src="${u('assets/news/wall.webp')}" width="4000" height="1600" alt="" fetchpriority="high" decoding="async"></picture><div class="np-wg">${roomHTML()}</div></div>
-          <div class="np-cam np-cam-ped" data-np-cams aria-hidden="true"><div class="np-t3"><i class="np-leg"></i>${PED}</div></div>
+          <div class="np-cam np-cam-bg" data-np-cambg data-np-cams aria-hidden="true"><picture class="np-pic"><source media="(max-width:860px), (prefers-reduced-data:reduce)" srcset="${u('assets/news/wall-m.webp')}"><source media="(min-resolution:1.5dppx), (-webkit-min-device-pixel-ratio:1.5)" srcset="${u('assets/news/wall-l.webp')}"><img class="np-wall" src="${u('assets/news/wall.webp')}" width="2250" height="1063" alt="" fetchpriority="high" decoding="async"></picture><div class="np-wg">${roomHTML()}</div></div>
+          <div class="np-cam np-cam-sc" data-np-cams aria-hidden="true"><div class="np-wg">${stillHTML(u)}</div></div>
+          <div class="np-cam np-cam-ped" data-np-cams aria-hidden="true"><div class="np-t3">${PED}</div></div>
           <div class="np-cam np-cam-gl" data-np-cams aria-hidden="true"><div class="np-t3"><i class="np-gl"></i><span class="np-wl"><b style="--i:0;--sh:0.05"></b><b style="--i:1;--sh:0.07"></b><b style="--i:2;--sh:0.10"></b><b style="--i:3;--sh:0.13"></b><b style="--i:4;--sh:0.16"></b><b style="--i:5;--sh:0.18"></b><b style="--i:6;--sh:0.21"></b><b style="--i:7;--sh:0.24"></b><b style="--i:8;--sh:0.27"></b><b style="--i:9;--sh:0.29"></b><b style="--i:10;--sh:0.31"></b><b style="--i:11;--sh:0.32"></b><b style="--i:12;--sh:0.33"></b><b style="--i:13;--sh:0.34"></b><b style="--i:14;--sh:0.34"></b><b style="--i:15;--sh:0.33"></b><b style="--i:16;--sh:0.32"></b><b style="--i:17;--sh:0.31"></b><b style="--i:18;--sh:0.29"></b><b style="--i:19;--sh:0.27"></b><b style="--i:20;--sh:0.24"></b><b style="--i:21;--sh:0.21"></b><b style="--i:22;--sh:0.18"></b><b style="--i:23;--sh:0.16"></b><b style="--i:24;--sh:0.13"></b><b style="--i:25;--sh:0.10"></b><b style="--i:26;--sh:0.07"></b><b style="--i:27;--sh:0.05"></b><b style="--i:28;--sh:0.03"></b><b style="--i:29;--sh:0.02"></b><b style="--i:30;--sh:0.01"></b><b style="--i:31;--sh:0.00"></b><b style="--i:32;--sh:0.00"></b><b style="--i:33;--sh:0.01"></b><b style="--i:34;--sh:0.02"></b><b style="--i:35;--sh:0.03"></b></span></div></div>
           <div class="np-cam" data-np-cam>
             <div class="np-rig" data-np-rig>
