@@ -1,26 +1,343 @@
 [
- {"name": "gate", "hash": "#/", "h": 900, "sels": [".gate h1", ".gate-cta", ".types .type:nth-child(1) .badge", ".types .type:nth-child(2) .badge", ".types .type:nth-child(3) .badge"]},
- {"name": "gate_cards", "hash": "#/", "scroll": 600, "h": 900, "sels": [".types .type:nth-child(2) .ticks", ".types .type:nth-child(2) .type-who", ".types .type:nth-child(2) .type-cta"]},
- {"name": "gate_guest", "hash": "#/", "scroll": 1190, "h": 900, "sels": [".guest-row .pcard", ".guest-tip h3", ".guest-tip .gate-cta"]},
- {"name": "signup_client", "hash": "#/signup/client", "h": 900, "steps": [{"fill": ["[data-f=c]", "maria.test@example.com"]}, {"click": "[data-act=next]"}, {"click": "[data-act=next]"}, {"click": "[data-act=chip][data-id='Чувствительная кожа']"}], "sels": [".stepper", ".flow-body .chips", ".flow-body label:nth-of-type(1)", ".flow-body label:nth-of-type(3)"]},
- {"name": "signup_clinic", "hash": "#/signup/clinic", "h": 1000, "steps": [{"click": "[data-act=cat][data-id=beauty]"}, {"fill": ["[data-f=org]", "Студия «Лотос» (тест)"]}, {"fill": ["[data-f=inn]", "7701234560"]}], "sels": [".flow-note", ".cats", "[data-f=inn]", "#innhint"]},
- {"name": "signup_pro", "hash": "#/signup/pro", "h": 1000, "steps": [{"fill": ["[data-f=n]", "Анна Соколова (тест)"]}, {"fill": ["[data-f=c]", "anna.test@example.com"]}, {"click": "[data-act=next]"}, {"click": "[data-act=doc][data-id=cert]"}, {"click": "[data-act=doc][data-id=practice]"}], "sels": [".rule", ".slots", ".meter"]},
- {"name": "status", "pre": "#/cab/pro/home", "hash": "#/status/pro", "h": 860, "steps": [{"click": "[data-act=setst][data-id='pro:info']"}], "sels": [".demo-sw", ".tl", ".docs", ".mail"]},
- {"name": "prices", "hash": "#/prices", "h": 900, "sels": [".states .state:nth-child(1)", ".states .state:nth-child(2)", ".states .state:nth-child(4)", ".states .state:nth-child(5)"]},
- {"name": "models", "hash": "#/prices", "scroll": 1160, "h": 900, "sels": [".tabs", ".two-col .card:nth-child(1)", ".two-col .card:nth-child(2) table"]},
- {"name": "pro_catalog", "pre": "#/cab/pro/home", "hash": "#/cab/pro/catalog", "h": 900, "steps": [{"click": ".pcard:nth-child(1) [data-act=add]"}, {"click": ".pcard:nth-child(1) [data-act=add]"}, {"click": ".pcard:nth-child(1) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}, {"click": ".pcard:nth-child(2) [data-act=add]"}], "sels": [".cab-pr", ".bar .seg", ".pcard:nth-child(1) .pc-price", "#draft"]},
- {"name": "clinic_orders", "pre": "#/cab/clinic/home", "hash": "#/cab/clinic/orders", "h": 760, "sels": [".tab-h p", ".t tbody tr:first-child td:nth-child(5)", ".t tbody tr:first-child [data-act=repeat]"]},
- {"name": "pro_protocols", "pre": "#/cab/pro/home", "hash": "#/cab/pro/protocols", "h": 860, "sels": [".cab-body .chips", ".proto", ".cab-body .card [data-act=repeat]"]},
- {"name": "clinic_procure", "pre": "#/cab/clinic/home", "hash": "#/cab/clinic/procure", "h": 1000, "sels": [".two-col .card:nth-child(1)", ".prog", ".cab-body table.t", ".cab-body > div > .card.pad:last-child"]},
- {"name": "clinic_manager", "pre": "#/cab/clinic/home", "hash": "#/cab/clinic/manager", "h": 760, "sels": [".chat-m", ".dd"]},
- {"name": "client_care", "pre": "#/cab/client/home", "hash": "#/cab/client/care", "h": 860, "sels": [".rout", ".notes", ".cab-body > .card.pad"]},
- {"name": "client", "hash": "#/cab/client/home", "h": 860, "sels": [".cab-nav nav", ".kpis", ".two-col .card:nth-child(1)", ".cab-stella"]},
- {"name": "pro", "hash": "#/cab/pro/home", "h": 860, "sels": [".verify", ".kpis", ".cab-pr", ".two-col .card:nth-child(1)"]},
- {"name": "clinic", "hash": "#/cab/clinic/home", "h": 860, "sels": [".verify", ".kpis", ".mgr", ".two-col .card:nth-child(2)"]},
- {"name": "stella", "pre": "#/cab/pro/home", "hash": "#/stella", "h": 860, "steps": [{"eval": "document.querySelectorAll('.stella .chip')[1].click()"}, {"wait": 1100}], "sels": [".tabs", ".st-log .bub.in:last-child", ".st-chips", ".st-scope"]},
- {"name": "stella_drawer", "pre": "#/cab/clinic/home", "hash": "#/cab/clinic/home", "h": 900, "steps": [{"click": ".cab-stella"}, {"click": "#drawer [data-act=stq]"}, {"wait": 1100}], "sels": ["#drawer .st-h", "#drawer .bub.out", "#drawer .st-log .bub.in:last-child", "#drawer .st-chips"]},
- {"name": "admin", "hash": "#/admin/queue", "h": 860, "sels": [".adm-grid .card:first-child", ".autos", ".dec", "#cmt"]},
- {"name": "admin_prices", "hash": "#/admin/prices", "h": 860, "sels": [".tabs", ".t th:nth-child(5)", ".cab-body > .card.pad"]},
- {"name": "admin_analytics", "hash": "#/admin/analytics", "h": 860, "sels": [".three-col .card:nth-child(2)", ".stack", ".three-col .card:nth-child(1)"]},
- {"name": "admin_integration", "hash": "#/admin/integration", "h": 760, "sels": [".two-col .card:nth-child(1)", ".two-col .card:nth-child(2)"]}
+ {
+  "name": "gate",
+  "hash": "#/",
+  "h": 900,
+  "sels": [
+   ".gate h1",
+   ".gate-cta",
+   ".types .type:nth-child(1) .badge",
+   ".types .type:nth-child(2) .badge",
+   ".types .type:nth-child(3) .badge"
+  ]
+ },
+ {
+  "name": "gate_cards",
+  "hash": "#/",
+  "scroll": 600,
+  "h": 900,
+  "sels": [
+   ".types .type:nth-child(2) .ticks",
+   ".types .type:nth-child(2) .type-who",
+   ".types .type:nth-child(2) .type-cta"
+  ]
+ },
+ {
+  "name": "gate_guest",
+  "hash": "#/",
+  "scroll": 1190,
+  "h": 900,
+  "sels": [
+   ".guest-row .pcard",
+   ".guest-tip h3",
+   ".guest-tip .gate-cta"
+  ]
+ },
+ {
+  "name": "signup_client",
+  "hash": "#/signup/client",
+  "h": 900,
+  "sels": [
+   ".stepper",
+   ".flow-note",
+   ".flow-body"
+  ]
+ },
+ {
+  "name": "signup_clinic",
+  "hash": "#/signup/clinic",
+  "h": 1000,
+  "sels": [
+   ".flow-note",
+   ".stepper",
+   ".flow-body .chips"
+  ]
+ },
+ {
+  "name": "signup_pro",
+  "hash": "#/signup/pro",
+  "h": 900,
+  "sels": [
+   ".flow-note",
+   ".stepper",
+   ".flow-body"
+  ]
+ },
+ {
+  "name": "status",
+  "hash": "#/status",
+  "h": 1000,
+  "sels": [
+   ".demo-sw",
+   ".tl",
+   ".docs",
+   ".mail"
+  ]
+ },
+ {
+  "name": "prices",
+  "hash": "#/prices",
+  "h": 900,
+  "sels": [
+   ".states .state:nth-child(1)",
+   ".states .state:nth-child(2)",
+   ".states .state:nth-child(4)",
+   ".states .state:nth-child(5)"
+  ]
+ },
+ {
+  "name": "models",
+  "hash": "#/prices",
+  "scroll": 1160,
+  "h": 900,
+  "sels": [
+   ".tabs",
+   ".two-col .card:nth-child(1)",
+   ".two-col .card:nth-child(2) table"
+  ]
+ },
+ {
+  "name": "pro_catalog",
+  "pre": "#/cab/pro/home",
+  "hash": "#/cab/pro/catalog",
+  "h": 900,
+  "steps": [
+   {
+    "click": ".pcard:nth-child(1) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(1) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(1) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   },
+   {
+    "click": ".pcard:nth-child(2) [data-act=add]"
+   }
+  ],
+  "sels": [
+   ".cab-pr",
+   ".bar .seg",
+   ".pcard:nth-child(1) .pc-price",
+   "#draft"
+  ]
+ },
+ {
+  "name": "clinic_orders",
+  "pre": "#/cab/clinic/home",
+  "hash": "#/cab/clinic/orders",
+  "h": 760,
+  "sels": [
+   ".tab-h p",
+   ".t tbody tr:first-child td:nth-child(5)",
+   ".t tbody tr:first-child [data-act=repeat]"
+  ]
+ },
+ {
+  "name": "pro_protocols",
+  "pre": "#/cab/pro/home",
+  "hash": "#/cab/pro/protocols",
+  "h": 860,
+  "sels": [
+   ".cab-body .chips",
+   ".proto",
+   ".cab-body .card [data-act=repeat]"
+  ]
+ },
+ {
+  "name": "clinic_procure",
+  "pre": "#/cab/clinic/home",
+  "hash": "#/cab/clinic/procure",
+  "h": 1000,
+  "sels": [
+   ".two-col .card:nth-child(1)",
+   ".prog",
+   ".cab-body table.t",
+   ".cab-body > div > .card.pad:last-child"
+  ]
+ },
+ {
+  "name": "clinic_manager",
+  "pre": "#/cab/clinic/home",
+  "hash": "#/cab/clinic/manager",
+  "h": 760,
+  "sels": [
+   ".chat-m",
+   ".dd"
+  ]
+ },
+ {
+  "name": "client_care",
+  "pre": "#/cab/client/home",
+  "hash": "#/cab/client/care",
+  "h": 860,
+  "sels": [
+   ".rout",
+   ".notes",
+   ".cab-body > .card.pad"
+  ]
+ },
+ {
+  "name": "client",
+  "hash": "#/cab/client/home",
+  "h": 860,
+  "sels": [
+   ".cab-nav nav",
+   ".kpis",
+   ".two-col .card:nth-child(1)",
+   ".cab-stella"
+  ]
+ },
+ {
+  "name": "pro",
+  "hash": "#/cab/pro/home",
+  "h": 860,
+  "sels": [
+   ".verify",
+   ".kpis",
+   ".cab-pr",
+   ".two-col .card:nth-child(1)"
+  ]
+ },
+ {
+  "name": "clinic",
+  "hash": "#/cab/clinic/home",
+  "h": 860,
+  "sels": [
+   ".verify",
+   ".kpis",
+   ".mgr",
+   ".two-col .card:nth-child(2)"
+  ]
+ },
+ {
+  "name": "stella",
+  "pre": "#/cab/pro/home",
+  "hash": "#/stella",
+  "h": 860,
+  "steps": [
+   {
+    "eval": "document.querySelectorAll('.stella .chip')[1].click()"
+   },
+   {
+    "wait": 1100
+   }
+  ],
+  "sels": [
+   ".tabs",
+   ".st-log .bub.in:last-child",
+   ".st-chips",
+   ".st-scope"
+  ]
+ },
+ {
+  "name": "stella_drawer",
+  "pre": "#/cab/clinic/home",
+  "hash": "#/cab/clinic/home",
+  "h": 900,
+  "steps": [
+   {
+    "click": ".cab-stella"
+   },
+   {
+    "click": "#drawer [data-act=stq]"
+   },
+   {
+    "wait": 1100
+   }
+  ],
+  "sels": [
+   "#drawer .st-h",
+   "#drawer .bub.out",
+   "#drawer .st-log .bub.in:last-child",
+   "#drawer .st-chips"
+  ]
+ },
+ {
+  "name": "admin",
+  "hash": "#/admin/queue",
+  "h": 900,
+  "sels": [
+   ".adm-grid .card:first-child",
+   ".autos",
+   ".dec3",
+   ".log"
+  ]
+ },
+ {
+  "name": "become",
+  "hash": "#/cab/client/become",
+  "h": 900,
+  "sels": [
+   ".cab-roles",
+   ".two-col .card:first-child",
+   ".check-sum"
+  ]
+ },
+ {
+  "name": "team",
+  "hash": "#/cab/clinic/team",
+  "h": 780,
+  "sels": [
+   ".two-col .card:first-child",
+   ".notes",
+   ".ticks"
+  ]
+ },
+ {
+  "name": "admin_prices",
+  "hash": "#/admin/prices",
+  "h": 860,
+  "sels": [
+   ".tabs",
+   ".t th:nth-child(5)",
+   ".cab-body > .card.pad"
+  ]
+ },
+ {
+  "name": "admin_analytics",
+  "hash": "#/admin/analytics",
+  "h": 860,
+  "sels": [
+   ".three-col .card:nth-child(2)",
+   ".stack",
+   ".three-col .card:nth-child(1)"
+  ]
+ },
+ {
+  "name": "admin_integration",
+  "hash": "#/admin/integration",
+  "h": 760,
+  "sels": [
+   ".two-col .card:nth-child(1)",
+   ".two-col .card:nth-child(2)"
+  ]
+ }
 ]

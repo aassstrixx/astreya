@@ -1,6 +1,6 @@
-/* ASTREYA · концепция «Экосистема клиентов» — модель данных демонстрации и экономики.
-   Работает в браузере (window.ACM) и в Node (module.exports). ВСЕ ЧИСЛА УСЛОВНЫЕ: фактических данных Астреи у автора концепции нет,
-   каждое допущение выведено в презентации и в docs/04-ECONOMICS-ROADMAP.md и должно быть заменено цифрами компании. Экономика считается в относительных единицах — без прогнозов в рублях (см. блок «экономическая модель»). */
+/* ASTREYA · концепция «Экосистема клиентов» — модель данных демонстрации: тестовые товары, правила «светофора», демо-реестр ЕГРЮЛ.
+   Работает в браузере (window.ACM) и в Node (module.exports). Все данные тестовые: фактических данных Астреи у автора концепции нет.
+   ВСЕ ПРАВИЛА ОДОБРЕНИЯ — в одном месте: функция evaluate() и таблицы ниже. Экономики и расчётов здесь нет сознательно. */
 (function (root) {
   'use strict';
 
@@ -17,110 +17,102 @@
   ];
   const CATS = {serum: 'Сыворотки', cream: 'Кремы', clean: 'Очищение', peel: 'Пилинги', mask: 'Маски', sun: 'SPF', device: 'Аппараты'};
 
-  /* ---------- три модели цен (демонстрация) ---------- */
-  /* действующая модель сайта: цен нет, скидка за объём — 5 / 10 / 15 % от 50 / 150 / 300 тыс. ₽ (страница «Партнёрам», data/site.json → discounts), точные условия подтверждает менеджер */
-  const CURRENT_TIERS = [{from: 50000, pct: 5}, {from: 150000, pct: 10}, {from: 300000, pct: 15}];
-  const MODELS = {
-    A: {name: 'Модель A · «Три прайса»', note: 'Фиксированные уровни: профессиональный и оптовый прайс — постоянные отступы от розницы. Проще всего объяснить и обслуживать.',
-        pro: 0.22, clinic: 0.30, tiers: [], stack: 'Скидки по объёму не применяются — цена зависит только от статуса.', min: {client: 0, pro: 0, clinic: 30000}},
-    B: {name: 'Модель B · «Статус + объём»', note: 'Сохраняет действующие пороги сайта (50 / 150 / 300 тыс. ₽ → 5 / 10 / 15 %) и добавляет уровень статуса. Ближе всего к текущей модели.',
-        pro: 0.15, clinic: 0.20, tiers: [{from: 50000, pct: 5}, {from: 150000, pct: 10}, {from: 300000, pct: 15}],
-        stack: 'Не суммируются: применяется БОЛЬШАЯ из скидок «статус» и «объём»? — нет: статус + объём складываются, но итог не ниже порога маржи (−38 % от розницы).', floor: 0.38, min: {client: 0, pro: 15000, clinic: 50000}},
-    C: {name: 'Модель C · «Договорная»', note: 'Профессиональный уровень — по ступеням клуба («Практик → Эксперт → Партнёр»), клиники — индивидуальные условия по договору от годового оборота.',
-        pro: 0.18, clinic: 0.28, tiers: [{from: 100000, pct: 3}, {from: 250000, pct: 6}], club: [{name: 'Практик', from: 0, extra: 0}, {name: 'Эксперт', from: 150000, extra: 0.03}, {name: 'Партнёр', from: 400000, extra: 0.06}],
-        stack: 'Клубная ступень и объём складываются в пределах потолка −40 % от розницы; договорные условия клиник — отдельно, вручную менеджером.', floor: 0.40, min: {client: 0, pro: 10000, clinic: 80000}}
-  };
-  MODELS.B.stack = 'Статус и объём складываются, но суммарная скидка к рознице не выше −38 % (порог маржи); акции и промокоды не суммируются со ступенями.';
+  /* ---------- уровни цен: образец (условные значения; фиксированный отступ от розницы, без ступеней и расчётов заказа) ---------- */
+  const LEVELS = {pro: 0.15, clinic: 0.20};
+  /* ценовой уровень по статусу: профессиональные и оптовые цены — только после одобрения или в пробном доступе */
+  const price = (p, who, status) => ((who === 'pro' || who === 'clinic') && (status === 'approved' || status === 'trial')) ? Math.round(p.retail * (1 - LEVELS[who]) / 10) * 10 : p.retail;
+  /* совместимость: site/proto.js читает M.MODELS.B.pro / .clinic. Удалить, когда proto.js перейдёт на LEVELS. */
+  const MODELS = {B: {pro: LEVELS.pro, clinic: LEVELS.clinic}};
 
-  /* цена позиции для категории (demo) */
-  const price = (p, who, status) => {
-    if (who === 'pro' && status === 'approved') return p.pro;
-    if (who === 'clinic' && status === 'approved') return p.clinic;
-    return p.retail;
-  };
-  /* расчёт заказа по модели: сумма по розничным ценам → цена статуса → скидка за объём (по сумме после статуса) */
-  const calcOrder = (lines, who, status, mk) => {
-    const m = MODELS[mk]; let retail = 0; lines.forEach(l => { retail += l.p.retail * l.q; });
-    const eligible = (who === 'pro' || who === 'clinic') && status === 'approved';
-    const statusPct = eligible ? m[who] : 0;
-    let sum = retail * (1 - statusPct), volPct = 0;
-    if (eligible) { (m.tiers || []).forEach(t => { if (sum >= t.from) volPct = t.pct / 100; }); }
-    let total = sum * (1 - volPct);
-    const floor = m.floor ? retail * (1 - m.floor) : 0;
-    const capped = eligible && floor && total < floor; if (capped) total = floor;
-    const min = m.min[who] || 0;
-    return {retail, total: Math.round(total), save: Math.round(retail - total), statusPct, volPct, capped, min, belowMin: eligible && retail > 0 && total < min, eligible};
+  /* ---------- условия процесса (одно место для сроков и порогов; тексты демо и презентации берут отсюда) ---------- */
+  const TERMS = {slaDays: 1, slaText: 'до 1 рабочего дня', trialDays: 30, retentionDays: 30, revalidate: 'раз в год', docsMax: 1};
+
+  /* ---------- светофор ---------- */
+  const ZONES = {
+    green: {t: 'Зелёная', c: 'ok', d: 'Одобрено автоматически — очередь не нужна'},
+    yellow: {t: 'Жёлтая', c: 'warn', d: 'Есть сомнение — менеджер отвечает ' + TERMS.slaText},
+    red: {t: 'Красная', c: 'bad', d: 'Организация не найдена или ликвидирована — вежливый отказ с причиной'}
   };
 
-  /* ---------- экономическая модель (УСЛОВНАЯ, БЕЗ СУММ В РУБЛЯХ) ----------
-     Денежные величины заданы не в рублях, а в «заказах»: 1 ед. = средний заказ косметолога в базовом сценарии. Так модель считает отношения (окупаемость, возврат вложений, чувствительность),
-     но не содержит прогнозов выручки, затрат и прибыли в рублях. Результаты показываются индексом: стоимость разработки рекомендуемого пакета в базовом сценарии (D0) = 100.
-     Чтобы получить рубли, нужно умножить на фактический средний заказ — этого шага в концепции нет сознательно. */
-  const SC = {
-    cons: {name: 'Консервативный',
-      pro: {acc: [35, 70, 105], active: .30, orders: 3, aov: 0.8, incr: .25, margin: .33, cut: .08, ret: .02},
-      clinic: {acc: [5, 10, 15], active: .55, orders: 4, aov: 2.75, incr: .30, margin: .29, cut: .10, ret: .03},
-      client: {acc: [250, 550, 850], active: .12, orders: 2, aov: 0.1375, incr: .55, margin: .45, cut: 0, ret: .01},
-      minSaved: 20, devFull: 225, devRec: 150, runFull: 55, runRec: 40},
-    base: {name: 'Базовый',
-      pro: {acc: [120, 260, 420], active: .40, orders: 4, aov: 1, incr: .40, margin: .35, cut: .08, ret: .06},
-      clinic: {acc: [12, 26, 40], active: .60, orders: 6, aov: 4, incr: .38, margin: .30, cut: .10, ret: .08},
-      client: {acc: [700, 1500, 2400], active: .15, orders: 2.5, aov: 0.1625, incr: .50, margin: .45, cut: 0, ret: .03},
-      minSaved: 30, devFull: 200, devRec: 137.5, runFull: 50, runRec: 37.5},
-    opt: {name: 'Оптимистичный',
-      pro: {acc: [160, 360, 600], active: .45, orders: 4.5, aov: 1.1, incr: .48, margin: .36, cut: .07, ret: .10},
-      clinic: {acc: [16, 36, 60], active: .65, orders: 6.5, aov: 4.5, incr: .45, margin: .31, cut: .09, ret: .12},
-      client: {acc: [1000, 2200, 3600], active: .17, orders: 3, aov: 0.175, incr: .45, margin: .46, cut: 0, ret: .05},
-      minSaved: 40, devFull: 187.5, devRec: 125, runFull: 47.5, runRec: 35}
+  /* ---------- проверка ИНН (контрольная сумма) и демо-реестр ЕГРЮЛ ---------- */
+  const innOk = s => {
+    if (!/^\d{10}$|^\d{12}$/.test(s)) return false;
+    const d = s.split('').map(Number), c = (w, n) => w.reduce((a, x, i) => a + x * d[i], 0) % 11 % 10 === d[n];
+    return d.length === 10 ? c([2, 4, 10, 3, 5, 9, 4, 6, 8], 9) : c([7, 2, 4, 10, 3, 5, 9, 4, 6, 8], 10) && c([3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8], 11);
   };
-  const HOURLY = 0.0225;       // стоимость часа менеджера в тех же единицах (доля среднего заказа косметолога); заменить фактом
-  const D0 = () => SC.base.devRec;           // точка отсчёта индекса: разработка рекомендуемого пакета в базовом сценарии = 100
-  const idx = v => v / D0() * 100;
+  /* демо-ИНН: каждый даёт свою зону. Любой другой корректный ИНН — «не найден в ЕГРЮЛ» (красная зона). */
+  const REGISTRY = {
+    '7701234560': {name: 'ООО «Эталон» (тест)', addr: 'Москва, ул. Тестовая, 1', ogrn: '1027700123456', okved: '86.22', okvedT: 'Специальная врачебная практика', active: true, zone: 'green'},
+    '7707123458': {name: 'ООО «Лотос Студио» (тест)', addr: 'Санкт-Петербург, Тестовый пр., 12', ogrn: '1037800123457', okved: '96.02', okvedT: 'Услуги парикмахерских и салонов красоты', active: true, zone: 'green'},
+    '7804123453': {name: 'ООО «Альфа Эстетик» (тест)', addr: 'Казань, ул. Образцовая, 5', ogrn: '1051600123458', okved: '82.99', okvedT: 'Прочие вспомогательные услуги для бизнеса', active: true, zone: 'yellow'},
+    '7710098762': {name: 'ООО «Рассвет» (тест)', addr: 'Москва, ул. Примерная, 8', ogrn: '1067700123459', okved: '96.02', okvedT: 'Услуги парикмахерских и салонов красоты', active: false, zone: 'red'}
+  };
+  const lookupInn = inn => !innOk(inn || '') ? {state: 'bad'} : REGISTRY[inn] ? Object.assign({state: REGISTRY[inn].active ? 'active' : 'closed'}, REGISTRY[inn]) : {state: 'notfound'};
 
-  const seg = (s, y) => {
-    const prev = y ? s.acc[y - 1] : 0, avg = (prev + s.acc[y]) / 2, act = avg * s.active, orders = act * s.orders, rev = orders * s.aov;
-    const revNew = rev * s.incr, revCann = rev - revNew;
-    const gpRet = revCann * s.ret * (s.margin + s.cut);       // удержание «своих» клиентов (LTV): сохранённая выручка по прежней марже
-    return {avg, act, orders, rev, revNew, revCann, gpNew: revNew * s.margin, gpLoss: revCann * s.cut, gpRet, gp: revNew * s.margin - revCann * s.cut + gpRet};
+  /* тип организации: документы только там, где обязательны по закону (медицинская организация → один файл, лицензия) */
+  const ORG_CATS = {
+    med: {t: 'Медицинская организация', s: 'есть лицензия на медицинскую деятельность', level: 'Оптовый прайс «Клиника»', docs: ['Лицензия на медицинскую деятельность'], okved: ['86.']},
+    beauty: {t: 'Салон / студия красоты', s: 'косметологические и парикмахерские услуги', level: 'Профессиональный прайс', docs: [], okved: ['96.0', '93.1']},
+    edu: {t: 'Учебный центр / сеть', s: 'обучение, франшиза, несколько точек', level: 'Индивидуальные условия — менеджер позвонит', docs: [], okved: ['85.']},
+    other: {t: 'Магазин / реселлер', s: 'перепродажа, онлайн-торговля', level: 'Индивидуальные условия — менеджер позвонит', docs: [], okved: ['47.']}
   };
-  /* package: 'full' (три категории) или 'rec' (рекомендуемый: профи + клиники, «клиент» — лёгкий вход без личного прайса) */
-  const econ = (key, pack) => {
-    const s = SC[key], keys = pack === 'rec' ? ['pro', 'clinic'] : ['pro', 'clinic', 'client'];
-    const dev = pack === 'rec' ? s.devRec : s.devFull, run = pack === 'rec' ? s.runRec : s.runFull, years = [];
-    let cum = -dev, payback = null;
-    for (let y = 0; y < 3; y++) {
-      let rev = 0, revNew = 0, gp = 0, orders = 0; const bySeg = {};
-      keys.forEach(k => { const r = seg(s[k], y); bySeg[k] = r; rev += r.rev; revNew += r.revNew; gp += r.gp; orders += (k === 'client' ? 0 : r.orders); });
-      const eff = orders * (s.minSaved / 60) * HOURLY;      // экономия времени менеджеров
-      const costs = run * (y === 0 ? 1.15 : y === 1 ? 1.0 : 1.05);       // в первый год нагрузка выше (ручная проверка)
-      const net = gp + eff - costs; const prevCum = cum; cum += net;
-      if (payback === null && cum >= 0) payback = y + (-prevCum) / net;          // в долях года
-      years.push({y: y + 1, rev, revNew, gp, eff, costs, net, cum, bySeg});
+  const catByOkved = ok => { const k = Object.keys(ORG_CATS).find(c => ORG_CATS[c].okved.some(x => String(ok).startsWith(x))); return k || null; };
+
+  /* слушатели обучения Астреи (демо-база): найден по телефону или e-mail → документ не нужен */
+  const LISTENERS = [
+    {c: 'anna.test@example.com', n: 'Анна Соколова', course: 'Протокол мягких пилингов · 2025'},
+    {c: '+79000000001', n: 'Анна Соколова', course: 'Протокол мягких пилингов · 2025'},
+    {c: 'olga.test@example.com', n: 'Ольга М.', course: 'Барьерная косметология · 2026'}
+  ];
+  const normC = s => { s = String(s || '').trim().toLowerCase(); return /@/.test(s) ? s : s.replace(/[^\d]/g, '').replace(/^8/, '7').replace(/^(\d)/, '+$1'); };
+  const findListener = c => LISTENERS.find(l => normC(l.c) === normC(c)) || null;
+
+  /* ---------- единая функция оценки заявки ----------
+     Вход:  {type:'pro',    proof:'astreya'|'file'|'none', contact, file:'ok'|'name'|'unreadable'}
+            {type:'clinic', inn, cat, license:null|'ok'|'unreadable'}
+     Выход: {zone, status:'none'|'review'|'info'|'approved', trial, refuse, auto, reasons:[{k:'ok'|'warn'|'bad', t}], question, result:{h, p}} */
+  const evaluate = app => {
+    const R = (k, t) => ({k, t}), out = {zone: 'yellow', status: 'review', trial: false, refuse: false, auto: false, reasons: [], question: '', result: {}};
+    if (app.type === 'pro') {
+      if (app.proof === 'astreya') {
+        const l = findListener(app.contact);
+        if (l) { out.reasons.push(R('ok', 'Слушатель найден в базе обучения: ' + l.course), R('ok', 'Документ не требуется')); return Object.assign(out, {zone: 'green', status: 'approved', auto: true, result: {h: 'Одобрено сразу', p: 'Нашли вас в базе обучения Астреи — документ не нужен. Профессиональные цены открыты.'}}); }
+        out.reasons.push(R('warn', 'Слушатель по этому контакту не найден')); return Object.assign(out, {zone: 'yellow', status: 'none', result: {h: 'Не нашли в базе обучения', p: 'Выберите другой способ: загрузите один файл или добавьте документ позже.'}});
+      }
+      if (app.proof === 'file') {
+        const f = app.file || 'ok';
+        out.reasons.push(R(f === 'unreadable' ? 'bad' : 'ok', f === 'unreadable' ? 'Файл не читается' : 'Файл читается'), R(f === 'name' ? 'warn' : f === 'unreadable' ? 'warn' : 'ok', f === 'name' ? 'ФИО в документе не совпало с профилем' : f === 'unreadable' ? 'ФИО проверить не удалось' : 'ФИО совпало с профилем'));
+        if (f === 'ok') { out.trial = true; out.reasons.push(R('ok', 'Пробный профессиональный доступ — ' + TERMS.trialDays + ' дней')); return Object.assign(out, {result: {h: 'Пробный доступ открыт', p: 'Профессиональные цены уже доступны на ' + TERMS.trialDays + ' дней. Менеджер подтвердит статус ' + TERMS.slaText + '.'}}); }
+        out.question = f === 'name' ? 'ФИО в документе отличается от профиля. Подтвердите, что документ ваш, или загрузите другой.' : 'Файл не читается. Загрузите, пожалуйста, скан или фото лучшего качества.';
+        return Object.assign(out, {result: {h: 'Заявка на проверке', p: 'Есть вопрос к файлу — менеджер ответит ' + TERMS.slaText + '. До решения действуют розничные цены.'}});
+      }
+      return Object.assign(out, {zone: 'none', status: 'none', result: {h: 'Аккаунт создан', p: 'Пока розничные цены. Добавьте диплом или сертификат в кабинете в любой момент — заявка не потеряется.'}});
     }
-    const n3 = years[2].net; if (payback === null && n3 > 0) payback = 3 + (-cum) / n3;       // дальше года 3 — по уровню третьего года (оценка)
-    return {key, name: s.name, pack, dev, run, years, payback, ret3: (years[2].cum + dev) / dev * 100};
+    /* клиника */
+    const r = lookupInn(app.inn), cat = ORG_CATS[app.cat || 'med'], k = r.state;
+    if (k === 'notfound' || k === 'closed') {
+      out.reasons.push(R('bad', k === 'closed' ? 'Организация ликвидирована (ЕГРЮЛ)' : 'ИНН не найден в ЕГРЮЛ'));
+      return Object.assign(out, {zone: 'red', status: 'info', refuse: true, auto: true, question: k === 'closed' ? 'Организация числится ликвидированной.' : 'ИНН не найден в реестре.', result: {h: 'Пока без профессиональных цен', p: (k === 'closed' ? 'По ЕГРЮЛ организация ликвидирована.' : 'Такого ИНН нет в ЕГРЮЛ.') + ' Пока действуют розничные цены. Исправьте данные — повторная подача займёт один шаг.'}});
+    }
+    out.reasons.push(R('ok', 'ИНН действующий, данные подтянуты из ЕГРЮЛ'));
+    const byOk = catByOkved(r.okved), match = byOk === (app.cat || 'med');
+    out.reasons.push(R(match ? 'ok' : 'warn', 'ОКВЭД ' + r.okved + (match ? ' подходит к типу «' + cat.t + '»' : ' неоднозначен для типа «' + cat.t + '»')));
+    if (app.cat === 'med' || !app.cat) {
+      if (app.license === 'ok') out.reasons.push(R('ok', 'Лицензия загружена и читается'));
+      else out.reasons.push(R('warn', app.license === 'unreadable' ? 'Лицензия не читается' : 'Лицензия не загружена'));
+      if (match && app.license === 'ok') return Object.assign(out, {zone: 'green', status: 'approved', auto: true, result: {h: 'Одобрено сразу', p: 'ИНН действующий, лицензия на месте — оптовые условия открыты. Менеджер свяжется по закупкам.'}});
+      out.question = app.license === 'unreadable' ? 'Лицензия не читается. Загрузите скан лучшего качества.' : 'Уточните вид деятельности организации.';
+    } else if (app.cat === 'beauty') {
+      out.reasons.push(R('ok', 'Документы не требуются: ЕГРЮЛ подтянулся автоматически'));
+      if (match) return Object.assign(out, {zone: 'green', status: 'approved', auto: true, result: {h: 'Одобрено сразу', p: 'Данные из ЕГРЮЛ подтверждены, документы не нужны. Профессиональный прайс открыт.'}});
+      out.question = 'ОКВЭД ' + r.okved + ' не говорит о косметологической деятельности. Чем занимается организация?';
+    } else {
+      out.reasons.push(R('warn', 'Индивидуальные условия — менеджер позвонит'));
+      out.question = 'Расскажите об ожидаемых закупках — менеджер позвонит для согласования условий.';
+    }
+    return Object.assign(out, {result: {h: 'Заявка на проверке', p: 'Менеджер ответит ' + TERMS.slaText + '. До решения действуют розничные цены. Одна заявка, повторно подавать ничего не нужно.'}});
   };
-  /* то же, но в индексе (разработка базового рекомендуемого пакета = 100): рублей нет */
-  const econIdx = (key, pack) => { const e = econ(key, pack); return {key, name: e.name, pack, payback: e.payback, ret3: e.ret3, dev: idx(e.dev), run: idx(e.run), years: e.years.map(y => ({y: y.y, net: idx(y.net), cum: idx(y.cum)}))}; };
-  /* вердикт по окупаемости — словами */
-  const verdict = e => !e.payback ? 'не окупается' : e.payback <= 2.5 ? 'окупается быстро' : e.payback <= 4 ? 'окупается за горизонт планирования' : 'окупается поздно';
 
-  /* чувствительность базового сценария (проценты и кратности, без сумм) */
-  const bisect = (set, lo, hi, pack) => { const bak = JSON.parse(JSON.stringify(SC.base)); const f = () => econ('base', pack).years[2].cum; let r; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; set(m, bak); if (f() < 0) lo = m; else hi = m; } r = hi; Object.keys(bak).forEach(k => { SC.base[k] = JSON.parse(JSON.stringify(bak[k])); }); return r; };
-  const breakEvenIncr = pack => bisect((x) => { ['pro', 'clinic', 'client'].forEach(k => { SC.base[k].incr = x; }); }, 0, 1, pack);
-  const breakEvenActive = pack => bisect((k, bak) => { ['pro', 'clinic', 'client'].forEach(q => { SC.base[q].active = bak[q].active * k; }); }, .2, 6, pack);
-  const withBase = (mut, pack) => { const bak = JSON.parse(JSON.stringify(SC.base)); mut(SC.base); const e = econ('base', pack); Object.keys(bak).forEach(k => { SC.base[k] = JSON.parse(JSON.stringify(bak[k])); }); return {...e, ci: idx(e.years[2].cum)}; };
-  /* «торнадо»: как меняется накопленный итог за 3 года (индекс), если одно допущение хуже / лучше на 20 % (остальное — как в базовом); для затрат «хуже» — это рост */
-  const tornado = pack => {
-    const base = idx(econ('base', pack).years[2].cum), mulAll = (f, k) => ['pro', 'clinic', 'client'].forEach(q => { SC.base[q][f] *= k; });
-    const rows = [
-      ['Доля «нового» оборота', k => mulAll('incr', k), 0], ['Маржа при профессиональном прайсе', k => mulAll('margin', k), 0], ['Число активных профессионалов', k => mulAll('active', k), 0],
-      ['Частота заказов', k => mulAll('orders', k), 0], ['Размер заказа', k => mulAll('aov', k), 0], ['Стоимость разработки', k => { SC.base.devRec *= k; SC.base.devFull *= k; }, 1],
-      ['Затраты на содержание', k => { SC.base.runRec *= k; SC.base.runFull *= k; }, 1], ['Снижение цены «для своих»', k => { ['pro', 'clinic'].forEach(q => { SC.base[q].cut *= k; }); }, 1]];
-    return {base, rows: rows.map(([name, fn, cost]) => ({name, minus: withBase(() => fn(cost ? 1.2 : 0.8), pack).ci - base, plus: withBase(() => fn(cost ? 0.8 : 1.2), pack).ci - base}))};
-  };
-
-  const nowTotal = (retail) => { let pct = 0; CURRENT_TIERS.forEach(t => { if (retail >= t.from) pct = t.pct; }); return {total: Math.round(retail * (1 - pct / 100)), pct}; };
-  const api = {CURRENT_TIERS, nowTotal, PRODUCTS, CATS, MODELS, price, calcOrder, SC, econ, econIdx, idx, verdict, HOURLY, breakEvenIncr, breakEvenActive, withBase, tornado};
+  const api = {PRODUCTS, CATS, LEVELS, MODELS, price, TERMS, ZONES, innOk, REGISTRY, lookupInn, ORG_CATS, catByOkved, LISTENERS, findListener, evaluate};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ACM = api;
 })(typeof window !== 'undefined' ? window : globalThis);

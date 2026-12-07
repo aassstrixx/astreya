@@ -1,7 +1,9 @@
 /* ASTREYA · прототип «Вход и ценники на действующем сайте».
    Действующий сайт открыт в iframe БЕЗ ИЗМЕНЕНИЙ; этот скрипт (из папки концепции) после загрузки каждой страницы накладывает слой:
    иконка входа в шапке и всплывающее окно, ценники в карточках и на странице товара, полоса над каталогом, сценарии регистрации (демонстрация),
-   и подключает Stella к сценарию: настоящий чат сайта получает ответы про вход, цены, документы и статус с учётом категории пользователя.
+   и подключает Stella к сценарию: настоящий чат сайта получает ответы про вход, цены, документ и статус с учётом категории пользователя.
+   Редакция 2: заявка — 3 шага и не более одного документа (автозаполнение по ИНН), три статуса (На проверке / Одобрено / Нужно уточнить), бейдж статуса в шапке,
+   Stella — навигатор статуса (в «Нужно уточнить» предлагает одно действие).
    Файлы сайта не правятся; все цены и аккаунты — тестовые. */
 (() => {
   'use strict';
@@ -12,18 +14,24 @@
   const store = {get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* без хранилища работает в памяти */ } }};
 
   /* ---------- категории (тестовые профили) ---------- */
+  // st: retail | review | info | approved — три статуса заявки плюс «розница»; pending = ещё не одобрено (действует розница)
   const PERS = {
-    guest: {kind: 'guest', t: 'Гость'},
-    client: {kind: 'client', t: 'Клиент', name: 'Мария Л.', ini: 'М'},
-    pro_pending: {kind: 'pro', pending: true, t: 'Косметолог · заявка на рассмотрении', name: 'Анна С.', ini: 'А'},
-    pro: {kind: 'pro', t: 'Косметолог · подтверждён', name: 'Анна С.', ini: 'А'},
-    clinic_pending: {kind: 'clinic', pending: true, t: 'Клиника · заявка на рассмотрении', name: 'Клиника «Эталон»', ini: 'К'},
-    clinic: {kind: 'clinic', t: 'Клиника · проверена', name: 'Клиника «Эталон»', ini: 'К'}
+    guest: {kind: 'guest', st: 'retail', t: 'Гость'},
+    client: {kind: 'client', st: 'retail', t: 'Клиент', name: 'Мария Л.', ini: 'М'},
+    pro_pending: {kind: 'pro', pending: true, st: 'review', t: 'Косметолог · на проверке', name: 'Анна С.', ini: 'А'},
+    pro_info: {kind: 'pro', pending: true, st: 'info', t: 'Косметолог · нужно уточнить', name: 'Анна С.', ini: 'А', reason: 'ФИО в файле не совпало с профилем — загрузите другой файл или поправьте имя.'},
+    pro: {kind: 'pro', st: 'approved', t: 'Косметолог · одобрено', name: 'Анна С.', ini: 'А'},
+    clinic_pending: {kind: 'clinic', pending: true, st: 'review', t: 'Клиника · на проверке', name: 'Клиника «Эталон»', ini: 'К'},
+    clinic_info: {kind: 'clinic', pending: true, st: 'info', t: 'Клиника · нужно уточнить', name: 'Клиника «Эталон»', ini: 'К', reason: 'Вид деятельности по ЕГРЮЛ неоднозначен — подтвердите тип организации.'},
+    clinic: {kind: 'clinic', st: 'approved', t: 'Клиника · одобрено', name: 'Клиника «Эталон»', ini: 'К'}
   };
+  const BADGE = {retail: ['Розница', 'n'], review: ['На проверке', 'w'], info: ['Нужно уточнить', 'w'], approved: ['Профессиональный', 'ok']};
   let who = store.get('cn:who'); if (!PERS[who]) who = 'guest';
   const per = () => PERS[who];
   const OPT = {guestPrices: store.get('cn:gp') !== '0'};
-  const MODEL = M.MODELS.B;
+  // уровни цен берём из shared/model.js (LEVELS); запасные значения — на случай, если модель не загрузилась
+  const LV = (M && (M.LEVELS || (M.MODELS && M.MODELS.B))) || {pro: .15, clinic: .2};
+  const MODEL = {pro: LV.pro, clinic: LV.clinic, min: {clinic: 50000}};
 
   /* ---------- тестовые цены: детерминированно из id и вида товара (на сайте цен нет) ---------- */
   const RANGE = {serum: [4200, 6800], cream: [3200, 5400], ampoule: [5600, 9200], sun: [2600, 3900], care: [2800, 4600], prep: [4800, 7800], decor: [1900, 3200], program: [12000, 24000], gel: [2400, 3600], hair: [1900, 3300], peel: [3800, 6200], cleanse: [1800, 2800], device: [24000, 38000]};
@@ -44,9 +52,9 @@
     cli: SV('<rect x="3" y="6.5" width="14" height="10" rx="2"/><path d="M7.5 6.5v-2h5v2M10 9.5v4M8 11.5h4"/>'), cap: SV('<path d="M2 8l8-4 8 4-8 4zM5.5 10v3.5c0 1 2 2 4.5 2s4.5-1 4.5-2V10"/>'), arrow: '→'
   };
   const TYPES = {
-    client: {t: 'Клиент', s: 'Личный уход, история заказов, повтор в 1 клик', ic: I.user.replace(' class="ic"', '')},
-    pro: {t: 'Косметолог', s: 'Профессиональный прайс после проверки диплома или сертификата', ic: I.cap},
-    clinic: {t: 'Клиника', s: 'Оптовый прайс, договор и персональный менеджер', ic: I.cli}
+    client: {t: 'Клиент', s: 'Вход по коду — кабинет сразу, без анкеты', ic: I.user.replace(' class="ic"', '')},
+    pro: {t: 'Косметолог', s: 'Профессиональный прайс: один документ — а учившимся в Астрее не нужен', ic: I.cap},
+    clinic: {t: 'Клиника', s: 'Оптовый прайс: достаточно ИНН — данные подтянутся сами', ic: I.cli}
   };
 
   /* ---------- ценник ----------
@@ -56,16 +64,17 @@
   const priceBlock = (id, mode) => {
     const p = PROD[id]; if (!p) return null; const k = per().kind, u = unit(p), pend = !!per().pending, compact = mode === 'compact', full = !mode;
     const head = t => compact ? '' : `<div class="cn-h"><span class="cn-l">${t}</span><span class="cn-demo">ДЕМО</span></div>`;
-    const show = OPT.guestPrices || k === 'client' || approvedPro() || approvedClinic();
+    const show = OPT.guestPrices || k !== 'guest';   // розница видна всегда, кроме варианта «цена по запросу» для гостя
+    const info = per().st === 'info';
     let cls = '', html = '';
     if (k === 'guest' || pend) {
-      cls = pend ? 'pend' : 'guest';
-      const tip = pend ? 'Профессиональная цена — после проверки статуса' : 'Цены для специалистов и клиник — после входа';
-      const txt = compact ? (pend ? 'на проверке' : 'профцена после входа') : mode === 'panel' ? (pend ? 'профцена — после проверки' : 'профцена — после входа') : tip;
+      cls = pend ? 'pend' + (info ? ' info' : '') : 'guest';
+      const tip = info ? 'Нужно уточнить одно — откройте статус заявки' : pend ? 'Ваша цена откроется после проверки' : 'Цены для специалистов и клиник — после входа';
+      const txt = compact ? (info ? 'уточнить одно' : pend ? 'цена — после проверки' : 'профцена после входа') : mode === 'panel' ? (info ? 'профцена — после уточнения' : pend ? 'ваша цена — после проверки' : 'профцена — после входа') : tip;
       const note = `<button class="cn-note z3" type="button" data-cn="${pend ? 'status' : 'acc'}" title="${tip}">${pend ? I.clock : I.lock}${txt}</button>`;
       html = `${head(show ? 'Розница' : 'Цена')}<div class="cn-r">${show ? `<b>${rub(p.retail)}</b>` : '<b class="ask">по запросу</b>'}</div>${note}`;
     } else if (k === 'client') {
-      cls = 'client'; html = `${head('Ваша цена')}<div class="cn-r"><b>${rub(p.retail)}</b></div>${full ? `<span class="cn-note">${I.star}+${Math.round(p.retail * .03)} баллов за заявку</span>` : ''}`;
+      cls = 'client'; html = `${head('Ваша цена')}<div class="cn-r"><b>${rub(p.retail)}</b></div>${full ? `<span class="cn-note">${I.star}Повторить заказ — в один шаг из кабинета</span>` : ''}`;
     } else if (k === 'pro') {
       cls = 'pro'; html = `${head('Профессиональная цена')}<div class="cn-r"><b>${rub(u)}</b><s>${rub(p.retail)}</s></div><span class="cn-save">${compact ? '−' + Math.round(MODEL.pro * 100) + ' % · экономия ' + rub(p.retail - u) : 'Экономия ' + rub(p.retail - u) + ' · −' + Math.round(MODEL.pro * 100) + ' %'}</span>${full ? `<span class="cn-note">${I.tag}Ступени за объём: от 50 тыс. ₽ — ещё −5 %</span>` : ''}`;
     } else {
@@ -90,6 +99,16 @@
       b.className = 'icon-btn cn-acc ' + (guest ? 'is-guest' : 'is-in');
       b.setAttribute('aria-label', guest ? 'Войти или создать аккаунт' : 'Аккаунт: ' + p.t); b.title = guest ? 'Войти или создать аккаунт' : p.t;
       b.innerHTML = guest ? I.user : `${p.ini}<i class="cn-st ${p.pending ? 'w' : ''}"></i>`;
+      // бейдж статуса рядом с иконкой: «Розница» / «На проверке» / «Нужно уточнить» / «Профессиональный»
+      let sb = cta.querySelector('.cn-sbadge');
+      const showBadge = !guest || OPT.guestPrices, bd = BADGE[p.st || 'retail'];
+      if (!showBadge) { if (sb) sb.remove(); }
+      else {
+        if (!sb) { sb = doc.createElement('button'); sb.type = 'button'; cta.insertBefore(sb, b); }
+        sb.className = 'cn-sbadge ' + bd[1]; sb.setAttribute('data-cn', p.pending ? 'status' : 'acc');
+        sb.title = guest ? 'Сейчас действуют розничные цены. Войдите — увидите свои условия' : p.pending ? 'Статус заявки' : p.kind === 'client' ? 'Розничные цены. Профессиональные — для подтверждённых специалистов' : 'Профессиональные условия включены';
+        sb.innerHTML = `<i></i>${bd[0]}`;
+      }
     }
     // 2) ценники в карточках и на странице товара
     doc.querySelectorAll('.pcard[data-id] .pb').forEach(pb => {
@@ -142,32 +161,38 @@
     if (!doc.__cnQv) { doc.__cnQv = true; new win.MutationObserver(ms => { if (ms.some(m => Array.prototype.some.call(m.addedNodes, n => n.nodeType === 1 && (n.matches('.qv-info') || n.querySelector('.qv-info'))))) decoratePanels(); }).observe(doc.body, {childList: true, subtree: true}); }
   }
   function stripHTML() {
-    const p = per(), x = `<button class="cn-x" type="button" data-cn="strip-close" aria-label="Скрыть">${I.x}</button>`;
+    const p = per(), x = `<button class="cn-x" type="button" data-cn="strip-close" aria-label="Скрыть">${I.x}</button>`, ask = q => `<button class="cn-btn g" type="button" data-cn="ask" data-q="${q}">${I.chat}Спросить Стеллу</button>`;
     if (p.kind === 'guest') {
       if (store.get('cn:strip') === '1') return null;
-      return {cls: '', html: `<span class="cn-sic">${I.lock.replace('<svg', '<svg')}</span><div class="cn-tx"><b>Вы косметолог или представляете клинику?</b><small>Войдите — увидите профессиональную или оптовую цену. Запрос информации по-прежнему работает без аккаунта.</small></div><div class="cn-bt"><button class="cn-btn" type="button" data-cn="acc">Войти или создать аккаунт</button><button class="cn-btn g" type="button" data-cn="ask" data-q="Помоги выбрать тип аккаунта">${I.chat}Спросить Стеллу</button></div>${x}`};
+      return {cls: '', html: `<span class="cn-sic">${I.lock.replace('<svg', '<svg')}</span><div class="cn-tx"><b>Вы косметолог или представляете клинику?</b><small>Войдите — увидите профессиональную или оптовую цену. Заявка — 3 шага и не больше одного документа; запрос информации работает и без аккаунта.</small></div><div class="cn-bt"><button class="cn-btn" type="button" data-cn="acc">Войти или создать аккаунт</button>${ask('Помоги выбрать тип аккаунта')}</div>${x}`};
     }
-    if (p.pending) return {cls: 'w', html: `<span class="cn-sic">${I.clock}</span><div class="cn-tx"><b>Заявка на рассмотрении</b><small>Пока действуют розничные цены. Профессиональные откроются сразу после проверки — до 2–3 рабочих дней.</small></div><div class="cn-bt"><button class="cn-btn g" type="button" data-cn="status">Статус заявки</button><button class="cn-btn g" type="button" data-cn="ask" data-q="Что с моей заявкой?">${I.chat}Спросить Стеллу</button></div>`};
-    if (p.kind === 'client') return {cls: '', html: `<span class="cn-sic">${I.star}</span><div class="cn-tx"><b>Вы вошли как клиент</b><small>Розничные цены, бонусы и повтор заказа. Профессиональные цены — для подтверждённых специалистов.</small></div><div class="cn-bt"><button class="cn-btn g" type="button" data-cn="cabinet">Мои заявки</button></div>`};
-    return {cls: 'ok', html: `<span class="cn-sic">${I.star}</span><div class="cn-tx"><b>${p.kind === 'pro' ? 'Профессиональные цены включены' : 'Оптовые цены включены'}</b><small>${p.kind === 'pro' ? 'Подтверждённый специалист · ступени за объём 5 / 10 / 15 %' : 'Проверенная организация · персональный менеджер и КП'}</small></div><div class="cn-bt"><button class="cn-btn g" type="button" data-cn="cabinet">Кабинет</button><button class="cn-btn g" type="button" data-cn="ask" data-q="Какая у меня цена?">${I.chat}Спросить Стеллу</button></div>`};
+    if (p.st === 'info') return {cls: 'w', html: `<span class="cn-sic">${I.clock}</span><div class="cn-tx"><b>Нужно уточнить одно</b><small>${p.reason} Заявку заново подавать не нужно.</small></div><div class="cn-bt"><button class="cn-btn" type="button" data-cn="status">Уточнить</button>${ask('Что нужно уточнить?')}</div>`};
+    if (p.pending) return {cls: 'w', html: `<span class="cn-sic">${I.clock}</span><div class="cn-tx"><b>Заявка на проверке</b><small>Пока действуют розничные цены. Если всё сходится — решение придёт сразу, иначе в течение 1 рабочего дня.</small></div><div class="cn-bt"><button class="cn-btn g" type="button" data-cn="status">Статус заявки</button>${ask('Что с моей заявкой?')}</div>`};
+    if (p.kind === 'client') return {cls: '', html: `<span class="cn-sic">${I.star}</span><div class="cn-tx"><b>Вы вошли как клиент</b><small>Розничные цены и повтор заказа в один шаг. Косметолог или клиника? Добавьте роль в этом же аккаунте — без новой регистрации.</small></div><div class="cn-bt"><button class="cn-btn g" type="button" data-cn="cabinet">Мои заказы</button><button class="cn-btn g" type="button" data-cn="become">Добавить роль</button></div>`};
+    return {cls: 'ok', html: `<span class="cn-sic">${I.star}</span><div class="cn-tx"><b>${p.kind === 'pro' ? 'Профессиональные цены включены' : 'Оптовые цены включены'}</b><small>${p.kind === 'pro' ? 'Подтверждённый специалист · ступени за объём 5 / 10 / 15 %' : 'Проверенная организация · персональный менеджер и КП'} · раз в год — один клик подтверждения</small></div><div class="cn-bt"><button class="cn-btn g" type="button" data-cn="cabinet">Кабинет</button>${ask('Какая у меня цена?')}</div>`};
   }
 
   /* ---------- всплывающее окно входа ---------- */
   function popHTML() {
     const p = per(), asst = `<button class="cn-stella" type="button" data-cn="ask" data-q="Помоги выбрать тип аккаунта">${I.chat}<span>Не уверены, что выбрать? Спросите Стеллу</span></button>`;
+    const row = (act, ic, t, sub) => `<button class="cn-row" type="button" data-cn="${act}"><span class="cn-ic">${ic}</span><span><b>${t}</b><small>${sub}</small></span><i class="cn-go">→</i></button>`;
     if (p.kind === 'guest') {
-      return `<h3>Войти или создать аккаунт</h3><p class="cn-sub">Условия и цены зависят от вашего статуса. Запрос информации работает и без аккаунта.</p>
+      return `<h3>Войти или создать аккаунт</h3><p class="cn-sub">Условия и цены зависят от вашего статуса. Запрос информации работает и без аккаунта. Заявка — 3 шага, документов не больше одного.</p>
         <div class="cn-pop-sep">Создать аккаунт</div>
-        ${Object.entries(TYPES).map(([k, t]) => `<button class="cn-row" type="button" data-cn="signup:${k}"><span class="cn-ic">${t.ic}</span><span><b>${t.t}</b><small>${t.s}</small></span><i class="cn-go">→</i></button>`).join('')}
+        ${Object.entries(TYPES).map(([k, t]) => row('signup:' + k, t.ic, t.t, t.s)).join('')}
         <div class="cn-pop-sep">Уже есть аккаунт</div>
         <div class="cn-chips"><button class="cn-chip" type="button" data-cn="login:client">Войти как клиент</button><button class="cn-chip" type="button" data-cn="login:pro">как косметолог</button><button class="cn-chip" type="button" data-cn="login:clinic">как клиника</button></div>${asst}`;
     }
-    const lvl = approvedPro() ? `Вам доступен <b>профессиональный прайс</b>: −${Math.round(MODEL.pro * 100)} % от розницы и ступени за объём.` : approvedClinic() ? `Вам доступен <b>оптовый прайс</b>: −${Math.round(MODEL.clinic * 100)} % от розницы, КП и договор.` : p.pending ? 'Пока действуют <b>розничные цены</b>. Профессиональные откроются после проверки.' : 'Вам доступны <b>розничные цены</b>, бонусы и повтор заказа.';
-    return `<div class="cn-me"><span class="cn-av">${p.ini}</span><div><b>${p.name}</b><span class="cn-badge ${p.pending ? 'w' : ''}">${p.pending ? 'На рассмотрении' : p.kind === 'client' ? 'Контакт подтверждён' : 'Статус подтверждён'}</span></div></div><div class="cn-lvl">${lvl}</div>
-      <button class="cn-row" type="button" data-cn="cabinet"><span class="cn-ic">${I.user.replace(' class="ic"', '')}</span><span><b>Личный кабинет</b><small>Заявки, избранное, предложения</small></span><i class="cn-go">→</i></button>
-      ${p.kind !== 'client' ? `<button class="cn-row" type="button" data-cn="status"><span class="cn-ic">${I.clock}</span><span><b>Статус и документы</b><small>${p.pending ? 'Проверка заявки' : 'Срок действия и обновление'}</small></span><i class="cn-go">→</i></button>` : ''}
-      <button class="cn-stella" type="button" data-cn="ask" data-q="${p.pending ? 'Что с моей заявкой?' : 'Что мне доступно в аккаунте?'}">${I.chat}<span>Спросить Стеллу о моих условиях</span></button>
-      <div class="cn-pop-sep">Аккаунт</div><div class="cn-chips"><button class="cn-chip" type="button" data-cn="logout">Выйти</button></div>`;
+    const bd = BADGE[p.st || 'retail'], info = p.st === 'info';
+    const lvl = approvedPro() ? `Вам доступен <b>профессиональный прайс</b>: −${Math.round(MODEL.pro * 100)} % от розницы и ступени за объём.` : approvedClinic() ? `Вам доступен <b>оптовый прайс</b>: −${Math.round(MODEL.clinic * 100)} % от розницы, КП и договор.` : info ? `<b>Нужно уточнить одно:</b> ${p.reason}` : p.pending ? 'Пока действуют <b>розничные цены</b>. Ваша цена откроется после проверки — сразу или в течение 1 рабочего дня.' : 'Вам доступны <b>розничные цены</b> и повтор заказа в один шаг. Адрес и согласия — только при первом заказе.';
+    const statusRow = p.kind !== 'client' ? row('status', I.clock, info ? 'Уточнить' : 'Статус заявки', info ? 'Одно действие — заявку подавать заново не нужно' : p.pending ? 'Проверка идёт: сразу или до 1 рабочего дня' : 'Раз в год — один клик «Подтвердить»') : '';
+    const cabRow = row('cabinet', I.user.replace(' class="ic"', ''), 'Личный кабинет', 'Заказы, повтор в один шаг, избранное');
+    const roles = p.kind === 'client' ? `<div class="cn-pop-sep">Ещё роли в этом аккаунте</div>${row('become', TYPES.pro.ic, 'Я косметолог', 'Профиль и контакты уже есть — осталось подтвердить квалификацию')}${row('become', TYPES.clinic.ic, 'Моя клиника', 'Достаточно ИНН — данные подтянутся сами')}` : '';
+    const askQ = info ? 'Что нужно уточнить?' : p.pending ? 'Что с моей заявкой?' : 'Что мне доступно в аккаунте?';
+    return `<div class="cn-me"><span class="cn-av">${p.ini}</span><div><b>${p.name}</b><span class="cn-badge ${bd[1] === 'ok' ? '' : bd[1]}">${bd[0]}</span></div></div><div class="cn-lvl${info ? ' w' : ''}">${lvl}</div>
+      ${info ? statusRow + cabRow : cabRow + statusRow}${roles}
+      <button class="cn-stella" type="button" data-cn="ask" data-q="${askQ}">${I.chat}<span>${info ? 'Спросить Стеллу: что дальше?' : 'Спросить Стеллу о моих условиях'}</span></button>
+      <div class="cn-pop-sep">Аккаунт</div><div class="cn-chips">${approvedPro() || approvedClinic() ? '<button class="cn-chip" type="button" data-cn="confirm">Подтвердить, что всё без изменений</button>' : ''}<button class="cn-chip" type="button" data-cn="logout">Выйти</button></div>`;
   }
   function popEl() { let el = doc.getElementById('cn-pop'); if (!el) { el = doc.createElement('div'); el.id = 'cn-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Вход и аккаунт'); doc.body.appendChild(el); } return el; }
   function openPop() {
@@ -180,10 +205,13 @@
 
   /* ---------- сценарии (демонстрация в окне поверх сайта) ---------- */
   let modalKind = '', poll = 0;
-  const mapDemo = S => !S ? null : S.who === 'client' ? 'client' : S.who === 'pro' ? (S.st.pro === 'approved' ? 'pro' : 'pro_pending') : S.who === 'clinic' ? (S.st.clinic === 'approved' ? 'clinic' : 'clinic_pending') : null;
+  // статус заявки в демонстрации → категория прототипа: approved → одобрено; info / rejected → «нужно уточнить»; остальное → «на проверке»
+  const stOf = v => v === 'approved' ? 'approved' : (v === 'info' || v === 'rejected') ? 'info' : 'pending';
+  const mapDemo = S => !S ? null : S.who === 'client' ? 'client' : S.who === 'pro' ? {approved: 'pro', info: 'pro_info', pending: 'pro_pending'}[stOf(S.st.pro)] : S.who === 'clinic' ? {approved: 'clinic', info: 'clinic_info', pending: 'clinic_pending'}[stOf(S.st.clinic)] : null;
+  const demoSt = () => per().st === 'info' ? 'info' : per().pending ? 'review' : 'approved';
   function pushToDemo() {
     const w = mf.contentWindow; if (!w || !w.D) return; const k = per().kind;
-    if (k === 'pro') w.D.S.st.pro = per().pending ? 'review' : 'approved'; if (k === 'clinic') w.D.S.st.clinic = per().pending ? 'review' : 'approved'; if (k !== 'guest') w.D.S.who = k;
+    if (k === 'pro') w.D.S.st.pro = demoSt(); if (k === 'clinic') w.D.S.st.clinic = demoSt(); if (k !== 'guest') w.D.S.who = k;
     w.D.render();
   }
   function openModal(hash, title, kind) {
@@ -197,6 +225,7 @@
       const w = mf.contentWindow, S = w && w.D && w.D.S, np = mapDemo(S); if (!np || np === who) return;
       const was = who; setPersona(np, true);
       if (modalKind === 'signup' && was === 'guest') { toast('Аккаунт создан · ' + per().t); setTimeout(closeModal, 900); }
+      else if (modalKind === 'become' && was === 'client') { toast('Роль добавлена в тот же аккаунт · ' + per().t); setTimeout(closeModal, 900); }
     } catch (e) { /* окно ещё загружается */ }
   }
 
@@ -205,6 +234,9 @@
     acc: () => popOpen() ? closePop() : openPop(),
     ask: (arg, t) => { closePop(); try { win.Astreya.stella.ask(t.getAttribute('data-q')); } catch (e) { toast('Stella недоступна на этой странице'); } },
     signup: type => openModal('signup/' + type, 'Создать аккаунт · ' + TYPES[type].t, 'signup'),
+    become: () => per().kind === 'client' ? openModal('cab/client/become', 'Добавить роль · без новой регистрации', 'become') : toast('Роль добавляется из аккаунта клиента'),
+    orders: () => openModal('cab/' + (per().kind === 'guest' ? 'client' : per().kind) + '/orders', 'История и повтор заказа · ' + per().t, 'cabinet'),
+    confirm: () => toast('Статус подтверждён ещё на год · повторная загрузка не нужна'),
     login: key => { setPersona(key); closePop(); toast('Вы вошли: ' + per().t); },
     logout: () => { setPersona('guest'); closePop(); toast('Вы вышли из аккаунта'); },
     cabinet: () => openModal('cab/' + (per().kind === 'guest' ? 'client' : per().kind) + '/home', 'Личный кабинет · ' + per().t, 'cabinet'),
@@ -225,38 +257,56 @@
   /* ---------- Stella: ответы про вход, цены, документы и статус внутри настоящего чата сайта ---------- */
   const R = (text, o) => Object.assign({text, text2: '', intent: 'concept', topic: 'concept', chips: [], cards: [], events: [], links: [], actions: [], steps: [], sure: true}, o || {});
   const A = (act, l, q) => ({act, l, q: q || ''});
-  const RX = {status: /(заявк[аеуи]?.{0,25}(статус|рассмотр|провер|одобр))|что с (моей )?заявк|статус (заявк|аккаунт|провер)/i, docs: /документ|диплом|сертификат|ЕГРЮЛ|лиценз/i, account: /аккаунт|кабинет|войти|вход\b|регистр|зарегистр|логин|тип аккаунта|что мне доступно/i, price: /цен|стоим|прайс|скидк|сколько стоит|дорог/i};
+  const NA = '(^|[^а-яё])';  // границы слов для кириллицы (\b в JS работает только с латиницей)
+  const RX = {
+    status: /(заявк[аеуи]?.{0,25}(статус|рассмотр|провер|одобр|уточн))|что с (моей )?заявк|статус (заявк|аккаунт|провер)|что дальше|что (мне )?(нужно |надо )?уточнить|что делать/i,
+    docs: new RegExp('документ|диплом|сертификат|ЕГРЮЛ|лиценз|' + NA + 'ИНН($|[^а-яё])', 'i'),
+    account: /аккаунт|кабинет|войти|вход\b|регистр|зарегистр|логин|тип аккаунта|что мне доступно/i,
+    price: /цен|стоим|прайс|скидк|сколько стоит|дорог/i,
+    repeat: /повтор(ить|и)\s*(заказ|покупк|заявк)|повторн|заказать снова|прошл\S* заказ|как повторить/i,
+    role: /(добав|вторую|ещё одну|еще одну).{0,12}рол|несколько ролей|стать косметолог|открыть клинику|моя клиника|я косметолог/i
+  };
   function findProduct(text) { const t = text.toLowerCase(); let best = null; Object.values(PROD).forEach(p => { const n = (p.name || '').toLowerCase(); if (n.length >= 4 && t.indexOf(n) >= 0 && (!best || n.length > best.name.length)) best = p; }); return best; }
   function conceptReply(text) {
     const p = per(), k = p.kind, g = k === 'guest';
     const prod = findProduct(text);
     if (prod && RX.price.test(text)) {
       const u = unit(prod), card = [prod.id];
-      const line = approvedPro() || approvedClinic() ? `${prod.name}: розница ${rub(prod.retail)}, для вас ${rub(u)} — экономия ${rub(prod.retail - u)} (−${Math.round((1 - u / prod.retail) * 100)} %). От 50 тыс. ₽ в заявке — ещё ступени за объём.` : OPT.guestPrices || k === 'client' ? `${prod.name}: розничная цена ${rub(prod.retail)} (демонстрационная). ${p.pending ? 'Профессиональная цена откроется после проверки заявки.' : g ? 'Косметологам и клиникам после подтверждения статуса — профессиональные условия.' : ''}` : `${prod.name}: цена по запросу — условия подтверждает менеджер.`;
+      const line = approvedPro() || approvedClinic() ? `${prod.name}: розница ${rub(prod.retail)}, для вас ${rub(u)} — экономия ${rub(prod.retail - u)} (−${Math.round((1 - u / prod.retail) * 100)} %). От 50 тыс. ₽ в заявке — ещё ступени за объём.` : OPT.guestPrices || !g ? `${prod.name}: розничная цена ${rub(prod.retail)} (демонстрационная). ${p.pending ? 'Ваша цена откроется после проверки заявки.' : g ? 'Косметологам и клиникам после подтверждения статуса — профессиональные условия.' : ''}` : `${prod.name}: цена по запросу — условия подтверждает менеджер.`;
       return R(line, {cards: card, actions: g ? [A('concept-signup', 'Создать аккаунт косметолога', 'pro')] : [A('concept-prices', 'Показать цены в каталоге')]});
     }
+    // навигатор статуса: что дальше и почему; решений не принимает
     if (RX.status.test(text)) {
-      if (g || k === 'client') return R('Статус бывает только у косметологов и клиник: их заявки проверяет администратор. Если вы специалист — создайте аккаунт, приложите диплом или сертификат с подтверждением практики.', {actions: [A('concept-signup', 'Создать аккаунт косметолога', 'pro'), A('concept-signup', 'Создать аккаунт клиники', 'clinic')]});
-      if (p.pending) return R('Ваша заявка на рассмотрении: проверка занимает до 2–3 рабочих дней. До решения действуют розничные цены. Как только статус изменится, придёт письмо и сообщение в кабинете.', {actions: [A('concept-status', 'Открыть статус заявки')], chips: ['Какие документы нужны?']});
-      return R('Статус подтверждён — профессиональные условия открыты. Документы можно обновлять; напоминание придёт за 30 дней до окончания срока.', {actions: [A('concept-status', 'Статус и документы')]});
+      if (g || k === 'client') return R('Статус бывает у косметологов и клиник. Заявка короткая: контакт и код, профиль и один способ подтвердить квалификацию (учились в Астрее — документ не нужен). Клинике достаточно ИНН. Решает «светофор» или менеджер — сразу или до 1 рабочего дня; я решений не принимаю, только подсказываю путь.', {actions: g ? [A('concept-signup', 'Создать аккаунт косметолога', 'pro'), A('concept-signup', 'Создать аккаунт клиники', 'clinic')] : [A('concept-become', 'Добавить роль в этот аккаунт')]});
+      if (p.st === 'info') return R(`Нужно уточнить одно. ${p.reason} Заявку заново подавать не нужно — уточнение уйдёт в ту же заявку. Решение примет менеджер, я только показываю шаг.`, {actions: [A('concept-status', 'Уточнить сейчас')]});
+      if (p.pending) return R('Ваша заявка на проверке. Если все данные сошлись, решение придёт сразу; если есть сомнение — менеджер ответит в течение 1 рабочего дня. Сейчас ничего делать не нужно. До решения действуют розничные цены; как только статус изменится, придёт сообщение. Решение принимаю не я — его принимают правила «светофора» и менеджер.', {actions: [A('concept-status', 'Открыть статус заявки')]});
+      return R('Статус подтверждён — профессиональные условия открыты. Раз в год достаточно одного клика «Подтвердить, что всё без изменений»; новый документ нужен только при смене статуса.', {actions: [A('concept-status', 'Статус и подтверждение')]});
+    }
+    if (RX.repeat.test(text)) {
+      if (g) return R('Повторить заказ можно в один шаг из истории в кабинете: состав подставится сам, цены пересчитаются на сегодня, останется отправить заявку менеджеру. Для входа нужен только телефон или e-mail и код.', {actions: [A('concept-signup', 'Создать аккаунт клиента', 'client')]});
+      return R('Повторить заказ можно в один шаг: откройте историю в кабинете и нажмите «Повторить» — состав подставится, цены будут на сегодня, остаётся отправить заявку менеджеру.', {actions: [A('concept-orders', 'Открыть историю заказов')]});
+    }
+    if (RX.role.test(text) && k === 'client') {
+      return R('Один аккаунт — несколько ролей: профиль и контакты уже есть, повторно регистрироваться не нужно. Косметологу осталось выбрать способ подтверждения квалификации, клинике — ввести ИНН: остальное подтянется из ЕГРЮЛ.', {actions: [A('concept-become', 'Добавить роль в этот аккаунт')]});
     }
     if (RX.docs.test(text) && !prod) {
-      return R(k === 'clinic' || k === 'guest' && /клиник|организ/i.test(text) ? 'Для клиники достаточно выписки из ЕГРЮЛ и лицензии на медицинскую деятельность. Салон без лицензии получает профессиональный уровень, а учебному центру или сети условия согласует менеджер.' : 'Косметологу достаточно диплома о профильном образовании или переподготовке. Либо сертификат повышения квалификации вместе с подтверждением практики. Не нужно загружать всё сразу.', {actions: g ? [A('concept-signup', 'Создать аккаунт косметолога', 'pro'), A('concept-signup', 'Создать аккаунт клиники', 'clinic')] : [A('concept-status', 'Статус и документы')]});
+      return R(k === 'clinic' || g && /клиник|организ|ИНН/i.test(text) ? 'Для клиники нужен только ИНН: название, адрес, ОГРН и вид деятельности подтянутся из ЕГРЮЛ — останется подтвердить. Документ нужен лишь медицинской организации: один файл, лицензия. Салону, студии, магазину документов не нужно; с учебным центром и сетью свяжется менеджер.' : 'Косметологу нужен один из трёх способов: учились в Астрее — документ не нужен; один файл — диплом или сертификат; документа пока нет — действуют розничные цены, файл можно добавить позже. Не нужно загружать всё сразу.', {actions: g ? [A('concept-signup', 'Создать аккаунт косметолога', 'pro'), A('concept-signup', 'Создать аккаунт клиники', 'clinic')] : [A('concept-status', 'Статус заявки')]});
     }
     if (RX.account.test(text) || (g && RX.price.test(text) && /(профессиональн|косметолог|клиник|оптов)/i.test(text))) {
-      if (g) return R('Аккаунт нужен, чтобы видеть свои условия: подтверждённым косметологам и клиникам открываются профессиональный и оптовый прайс. Запрос информации по-прежнему работает без аккаунта. Скажите, кто вы — я подскажу, как создать нужный.', {actions: [A('concept-signup', 'Я косметолог', 'pro'), A('concept-signup', 'Я представляю клинику', 'clinic'), A('concept-signup', 'Покупаю для себя', 'client'), A('concept-login', 'Войти как тестовый косметолог', 'pro')], chips: ['Какие документы нужны?']});
-      const tail = approvedPro() ? 'Вам доступен профессиональный прайс и ступени за объём.' : approvedClinic() ? 'Вам доступен оптовый прайс, КП и персональный менеджер.' : p.pending ? 'Пока действуют розничные цены, профессиональные откроются после проверки.' : 'Вам доступны розничные цены, бонусы и повтор заказа.';
-      return R(`Вы вошли как ${p.t.toLowerCase()}. ${tail}`, {actions: [A('concept-cabinet', 'Личный кабинет'), A('concept-prices', 'Показать мои цены')]});
+      if (g) return R('Аккаунт нужен, чтобы видеть свои условия: подтверждённым косметологам и клиникам открываются профессиональный и оптовый прайс. Регистрация — 3 шага, документов не больше одного; запрос информации по-прежнему работает без аккаунта. Скажите, кто вы — я подскажу, как создать нужный.', {actions: [A('concept-signup', 'Я косметолог', 'pro'), A('concept-signup', 'Я представляю клинику', 'clinic'), A('concept-signup', 'Покупаю для себя', 'client'), A('concept-login', 'Войти как тестовый косметолог', 'pro')], chips: ['Какой документ нужен?']});
+      const tail = approvedPro() ? 'Вам доступен профессиональный прайс и ступени за объём.' : approvedClinic() ? 'Вам доступен оптовый прайс, КП и персональный менеджер.' : p.st === 'info' ? 'Пока действуют розничные цены — нужно уточнить одно, это можно сделать в статусе заявки.' : p.pending ? 'Пока действуют розничные цены, ваша цена откроется после проверки.' : 'Вам доступны розничные цены и повтор заказа в один шаг. Адрес и согласия попросим только при первом заказе.';
+      return R(`Вы вошли как ${p.t.toLowerCase()}. ${tail}`, {actions: p.st === 'info' ? [A('concept-status', 'Уточнить сейчас')] : [A('concept-cabinet', 'Личный кабинет'), A('concept-prices', 'Показать мои цены')]});
     }
     if (RX.price.test(text)) {
       if (g) return R(OPT.guestPrices ? 'На карточках показаны демонстрационные розничные цены. Профессиональные и оптовые условия открываются только после подтверждения статуса. Скидка за объём — 5, 10 и 15 % от 50, 150 и 300 тыс. ₽; точные условия подтверждает менеджер.' : 'Цены на сайте не публикуются: условия подтверждает менеджер. Подтверждённым косметологам и клиникам прайс открывается в аккаунте, скидка за объём — до 15 %.', {actions: [A('concept-signup', 'Создать аккаунт', 'pro'), A('concept-prices', 'Показать цены в каталоге')]});
-      if (k === 'client') return R('Вам доступны розничные цены и бонусы за заявки. Профессиональные цены — для подтверждённых специалистов.', {actions: [A('concept-prices', 'Показать цены в каталоге')]});
-      if (p.pending) return R('Пока действуют розничные цены: заявка на рассмотрении. Профессиональная цена откроется сразу после одобрения.', {actions: [A('concept-status', 'Статус заявки')]});
+      if (k === 'client') return R('Вам доступны розничные цены. Профессиональные цены — для подтверждённых специалистов; роль можно добавить в этом же аккаунте.', {actions: [A('concept-prices', 'Показать цены в каталоге')]});
+      if (p.st === 'info') return R('Пока действуют розничные цены: в заявке нужно уточнить одно. Сделайте это — и профессиональная цена откроется после проверки.', {actions: [A('concept-status', 'Уточнить сейчас')]});
+      if (p.pending) return R('Пока действуют розничные цены: заявка на проверке. Профессиональная цена откроется сразу после одобрения.', {actions: [A('concept-status', 'Статус заявки')]});
       return R(approvedPro() ? `Для вас действует профессиональный прайс: −${Math.round(MODEL.pro * 100)} % от розницы. От 50 тыс. ₽ в заявке добавляются ступени: 5 %, от 150 тыс. — 10 %, от 300 тыс. — 15 %. Итог не ниже −38 % от розницы.` : `Для вас действует оптовый прайс: −${Math.round(MODEL.clinic * 100)} % от розницы, минимальная сумма ${rub(MODEL.min.clinic)}. Индивидуальные условия и КП обсуждает персональный менеджер.`, {actions: [A('concept-prices', 'Показать мои цены')]});
     }
     return null;
   }
-  const STARTERS = {guest: ['Как получить профессиональные цены?', 'Помоги выбрать тип аккаунта'], client: ['Что мне доступно в аккаунте?'], pro_pending: ['Что с моей заявкой?', 'Какие документы нужны?'], pro: ['Какая у меня цена?', 'Что мне доступно в аккаунте?'], clinic_pending: ['Что с моей заявкой?', 'Какие документы нужны?'], clinic: ['Какая у меня цена?', 'Что мне доступно в аккаунте?']};
+  const STARTERS = {guest: ['Как получить профессиональные цены?', 'Помоги выбрать тип аккаунта'], client: ['Что мне доступно в аккаунте?', 'Как повторить заказ?'], pro_pending: ['Что с моей заявкой?', 'Какой документ нужен?'], pro_info: ['Что нужно уточнить?'], pro: ['Какая у меня цена?', 'Как повторить заказ?'], clinic_pending: ['Что с моей заявкой?', 'Какой документ нужен?'], clinic_info: ['Что нужно уточнить?'], clinic: ['Какая у меня цена?', 'Что мне доступно в аккаунте?']};
   function installStella() {
     const S = win && win.Astreya; if (!S || !S.brain || S.brain.__cn) return; S.brain.__cn = true;
     const orig = S.brain.createBrain;
@@ -271,6 +321,8 @@
     S.actions['concept-login'] = t => H.login(t.getAttribute('data-q') || 'pro');
     S.actions['concept-cabinet'] = () => H.cabinet();
     S.actions['concept-status'] = () => H.status();
+    S.actions['concept-become'] = () => H.become();
+    S.actions['concept-orders'] = () => H.orders();
     S.actions['concept-prices'] = () => { try { S.actions['asst-close'] && S.actions['asst-close'](); } catch (e) { /* чат уже закрыт */ } H.prices(); };
   }
   /* при смене категории чат начинается заново без служебного сообщения сайта «Диалог очищен» */
@@ -290,9 +342,11 @@
   /* ---------- панель управления прототипом ---------- */
   function setPersona(key, fromDemo) {
     who = key; store.set('cn:who', key); $$('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === key));
-    decorate(); if (popOpen()) openPop(); resetStella();
+    paintStatus(); decorate(); if (popOpen()) openPop(); resetStella();
     if (!fromDemo && $('#modal').classList.contains('on')) pushToDemo();
   }
+  /* бейдж статуса в панели прототипа: тот же уровень, что и у бейджа в шапке сайта */
+  function paintStatus() { const e = $('#stb'); if (!e) return; const bd = BADGE[per().st || 'retail']; e.className = 'stb ' + bd[1]; e.innerHTML = `<i></i>${bd[0]}`; e.title = per().t; }
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
   $$('[data-who]').forEach(b => b.addEventListener('click', () => { setPersona(b.dataset.who); }));
   $$('[data-go]').forEach(b => b.addEventListener('click', () => { frame.src = SITE + b.dataset.go; }));
@@ -303,6 +357,6 @@
   const why = on => { $('#whym').classList.toggle('on', on); $('#whym').setAttribute('aria-hidden', String(!on)); };
   $('#why').addEventListener('click', () => why(true)); $('#whyx').addEventListener('click', () => why(false)); $('#whym').addEventListener('click', e => { if (e.target.id === 'whym') why(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); why(false); } });
-  $$('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === who));
+  $$('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === who)); paintStatus();
   window.CNProto = {setPersona, decorate, per: () => ({who, kind: per().kind})};
 })();

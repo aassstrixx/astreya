@@ -12,6 +12,9 @@ body{display:flex;flex-direction:column;overflow:hidden;background:#e9e1cf}
 .tb label{display:flex;gap:6px;align-items:center;font:600 12px/1 var(--sans);cursor:pointer}
 .tb input{accent-color:#d7b772}
 .tb .sp{flex:1}
+.tb .stb{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;font:700 11.5px/1 var(--sans);background:rgba(255,255,255,.1);color:#f3ecdc;border:1px solid rgba(255,255,255,.22)}
+.tb .stb i{width:8px;height:8px;border-radius:50%;background:#b9b3a3}
+.tb .stb.w i{background:#d9a441}.tb .stb.ok i{background:#4fb27f}
 .stage{flex:1;min-height:0;display:flex;justify-content:center;align-items:stretch;background:#e9e1cf;padding:0}
 #site{flex:1;width:100%;border:0;background:var(--milk);transition:max-width .4s var(--ease),margin .4s var(--ease)}
 body.m #site{flex:none;width:390px;max-width:390px;margin:14px 0;border-radius:26px;box-shadow:0 30px 60px -20px rgba(11,26,51,.55),0 0 0 8px #14233f}

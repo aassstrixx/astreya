@@ -13,7 +13,8 @@
 <header class="tb">
   <div class="ttl">Прототип на действующем сайте · тестовые данные</div>
   <div class="grp" role="group" aria-label="Кем смотреть сайт"><span class="lb">Смотреть как</span>
-    <button data-who="guest">Гость</button><button data-who="client">Клиент</button><button data-who="pro_pending">Косметолог · на проверке</button><button data-who="pro">Косметолог ✓</button><button data-who="clinic">Клиника ✓</button></div>
+    <button data-who="guest">Гость</button><button data-who="client">Клиент</button><button data-who="pro_pending">Косметолог · на проверке</button><button data-who="pro_info">Нужно уточнить</button><button data-who="pro">Косметолог ✓</button><button data-who="clinic">Клиника ✓</button></div>
+  <div class="grp" role="status" aria-live="polite"><span class="lb">Статус</span><span id="stb" class="stb n"><i></i>Розница</span></div>
   <div class="grp" role="group" aria-label="Страница сайта"><span class="lb">Страница</span>
     <button data-go="catalog.html">Каталог</button><button data-go="products/dermatime-elastense.html">Товар</button><button data-go="index.html">Главная</button></div>
   <div class="grp"><label title="Розница на сайте сегодня не публикуется. Переключите, чтобы увидеть вариант «цена по запросу»"><input type="checkbox" id="gp" checked> Розница видна гостю</label>
@@ -43,10 +44,16 @@
       <tr><td>«Цена по запросу» всем</td><td>безопасно для канала, но прячет ценность; доступно переключателем «Розница видна гостю»</td></tr></tbody></table></div>
     <div><h3>Stella встроена в сам сценарий</h3><ul>
       <li>В полосе и во всплывающем окне — кнопка «Спросить Стеллу»; она открывает настоящий чат сайта.</li>
-      <li>Чат понимает вход, цены, документы и статус заявки; ответы зависят от категории пользователя.</li>
+      <li>Чат понимает вход, цены, документ и статус заявки; ответы зависят от категории пользователя.</li>
       <li>В ответах — кнопки действий: «Создать аккаунт», «Статус заявки», «Показать мои цены».</li>
+      <li>Stella — навигатор статуса: объясняет, что дальше и почему, решений не принимает; в статусе «Нужно уточнить» предлагает одно действие.</li>
       <li>«Сколько стоит Elastense?» — Stella называет цену вашего уровня и показывает карточку.</li>
       <li>Цены не выдумываются: до подтверждения статуса — только розница.</li></ul></div></div>
+    <div><h3>Заявка стала короче</h3><table class="t"><tbody>
+      <tr><td>Шагов</td><td>4 → 3 (клиент, косметолог, клиника)</td></tr>
+      <tr><td>Документов</td><td>косметолог 3–4 → 1 (учившимся в Астрее — 0); клиника 2–3 → 0–1; данные организации — автозаполнение по ИНН</td></tr>
+      <tr><td>Срок решения</td><td>2–3 дня → до 1 рабочего дня; «зелёная» зона — сразу</td></tr>
+      <tr><td>Статусы</td><td>три: На проверке · Одобрено · Нужно уточнить; бейдж в шапке: «Розница» / «На проверке» / «Профессиональный»</td></tr></tbody></table></div>
     <p class="small mut">Тестовые цены условные и посчитаны по модели B (профессиональный −15 %, клиника −20 %, ступени за объём 5 / 10 / 15 % — как сейчас на странице «Партнёрам»). Действующий сайт в этом окне показан без изменений: прототип накладывается поверх скриптом.</p>
   </div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

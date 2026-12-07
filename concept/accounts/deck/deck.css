@@ -42,3 +42,14 @@ body{font-size:22px;line-height:1.5}
 @media print{html,body{overflow:visible;background:#fff}#stage{position:static;transform:none!important;width:auto;height:auto}.slide{display:block!important;position:relative;width:1920px;height:1080px;page-break-after:always;animation:none}#nav,#ov{display:none!important}@page{size:1920px 1080px;margin:0}}
 
 .slide.tight table.t{font-size:20px}.slide.tight .t td,.slide.tight .t th{padding:7px 14px}.slide.tight h2{margin-bottom:22px}
+
+/* «было → стало», светофор, шесть доработок */
+.num .was{color:var(--mut2);font-size:.6em;text-decoration:line-through;text-decoration-thickness:4px;text-decoration-color:rgba(162,59,59,.55)}.num .arr{color:var(--gold);font-size:.7em;margin:0 .12em}
+.zone{padding:26px 32px 28px;border-radius:22px;border:1px solid var(--line);border-top:14px solid var(--gold);background:#faf5e8;box-shadow:inset 0 1px 0 #fff,var(--sh)}
+.zone.g{border-top-color:var(--ok);background:linear-gradient(180deg,var(--okbg),#faf5e8 70%)}.zone.y{border-top-color:var(--warn);background:linear-gradient(180deg,var(--warnbg),#faf5e8 70%)}.zone.r{border-top-color:var(--bad);background:linear-gradient(180deg,var(--badbg),#faf5e8 70%)}
+.zone .zt{font:500 40px/1.1 var(--serif);margin:0 0 14px}.zone h4{margin:14px 0 4px}.zone p{margin:0}
+.lamp{display:inline-block;width:28px;height:28px;border-radius:50%;margin-right:12px;vertical-align:-4px;box-shadow:0 0 0 5px rgba(255,255,255,.7)}.lamp.g{background:var(--ok)}.lamp.y{background:#d9a023}.lamp.r{background:var(--bad)}
+.nm{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--navy);color:#e9d9ae;font:700 22px/1 var(--sans);margin-right:14px;vertical-align:middle}
+.bx.sm{padding:22px 28px}.bx.sm h3{font:500 31px/1.15 var(--serif);margin:0 0 8px}
+.vs{display:grid;grid-template-columns:150px 1fr 1fr;gap:0;font-size:23px;line-height:1.35}.vs>div{padding:14px 18px;border-bottom:1px solid var(--line)}.vs .h{font:700 15px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);border-bottom:2px solid var(--line)}.vs .w{color:var(--mut)}.vs .n{background:rgba(224,200,140,.22);font-weight:600}
+.num.nb{font-size:76px;white-space:nowrap}.num.nb small{white-space:normal}
