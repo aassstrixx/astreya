@@ -347,13 +347,21 @@ void main() {
   function progsWait(gl, list) {
     let ext = null; try { ext = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) { ext = null; }
     if (!ext) return Promise.resolve();
+    /* Третий проход (журнал владельца с физического ноутбука: «loaf 165–184 мс | jar-gl.js tick» при запуске второго движка во время прокрутки). Опрос готовности — синхронный запрос к процессу видеокарты:
+       если она занята (рисует героя), главный поток ждёт её очереди. Раньше каждый опрос (раз в 6 мс) спрашивал ВСЕ программы подряд. Теперь: один запрос на опрос (спрашиваем только первую ещё не готовую,
+       готовые не трогаем), интервал растёт 6 → 80 мс, пока идёт прокрутка — не чаще раза в 80 мс (компиляция идёт в фоне сама, лишний опрос лишь задерживает кадры). */
     return new Promise(res => {
-      const t0 = Date.now();
+      const t0 = Date.now(); let i = 0, n = 0;
       const tick = () => {
         let ok = true;
-        try { if (gl.isContextLost()) return res(); ok = list.every(o => gl.getProgramParameter(o.p, ext.COMPLETION_STATUS_KHR)); } catch (e) { return res(); }
+        try {
+          if (gl.isContextLost()) return res();
+          while (i < list.length && gl.getProgramParameter(list[i].p, ext.COMPLETION_STATUS_KHR)) i++;
+          ok = i >= list.length;
+        } catch (e) { return res(); }
         if (ok || Date.now() - t0 > 20000) return res();
-        setTimeout(tick, 6);
+        const sc = window.Astreya && window.Astreya.perf && window.Astreya.perf.scrolling && window.Astreya.perf.scrolling();
+        setTimeout(tick, Math.max(sc ? 80 : 0, Math.min(80, 6 + n++ * 6)));
       };
       tick();
     });

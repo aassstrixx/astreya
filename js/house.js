@@ -27,7 +27,7 @@
     let dead = false; off.push(() => { dead = true; });                           // таймеры прошлого запуска init() (warmFly и др.) после повторной инициализации ничего не делают
     /* общий диспетчер ресурсов (js/astreya-performance.js): фоновые задачи страницы идут через него (приоритеты: 3 — подготовка перехода, 4 — картинки ближайших страниц, 5 — остальное). Нет файла — упрощённый запасной вариант без ожидания простоя */
     const PF = A.perf || {can: () => '', cancel() {}, kick() {}, idle: (fn, t) => setTimeout(fn, 60), task(fn, o) { let live = true, tm = setTimeout(function again() { tm = 0; if (live && fn() === true && o && o.step) tm = setTimeout(again, 120); else live = false; }, 800); return {cancel() { live = false; clearTimeout(tm); }, get pending() { return live; }}; }};
-    off.push(() => { PF.cancel('fly-data'); PF.cancel('fly-gl'); PF.cancel('mag-dec'); PF.cancel('mag-src'); });
+    off.push(() => { PF.cancel('fly-fit'); PF.cancel('fly-data'); PF.cancel('fly-cmp'); PF.cancel('fly-gl'); PF.cancel('mag-dec'); PF.cancel('mag-src'); });
     const reader = $('#house-reader'), mag = $('#mag');
     if (!reader || !mag) return;
     const book = $('.mag-book', mag), leaves = $$('.leaf', mag), N = leaves.length;
@@ -277,7 +277,17 @@
     const FLs = reader.hasAttribute('data-fly') ? {F: parseFloat(reader.getAttribute('data-fly-f')) || .3, rect: jsA('data-fly-rect'), rectM: jsA('data-fly-rect-m')} : null;
     const FLd = FLs ? {F: FLs.F, get rect() { return pm() && FLs.rectM ? FLs.rectM : FLs.rect; }} : null;
     let fbox = null, sbox = null, bbox = null;                                  // границы читалки в документе, размер сцены, где стоит живой журнал: меряем при размере окна, в кадре вёрстку не читаем
-    const measureFly = () => { fbox = readerBox(); sbox = {w: stageEl.clientWidth, h: stageEl.clientHeight}; bbox = null; fitBook(); };
+    /* Третий проход, п. 4. Профиль старта на ЦП ×4 (CDP): house.js:fitBook ≈ 584 мс собственного времени из ≈ 1 с на весь house.js — подгонка живого журнала под нарисованный пишет переменные в читалку и тут же читает размеры книги (принудительная
+       раскладка всей вёрстки журнала: ≈ 130 картинок, 12 листов) и вызывалась три-четыре раза при загрузке (init дважды, load, сдвиги читалки) — это и есть «house.js 281–311 мс, блок 229–260 мс» в журнале владельца.
+       Подгонка нужна только когда читалка вот-вот понадобится (пролёт, ссылка в журнал): теперь границы читалки меряем сразу (дёшево), а подгонку откладываем (fitDue): в тихое окно (диспетчер, приоритет 4), либо при подходе
+       (с 10 % пути героя), при входе в читалку, при переходе по ссылке и перед включением графики пролёта. Читалка в это время далеко внизу, раскладка журнала не видна. */
+    let fitDue = false;
+    const fitNow = () => { if (!fitDue) return; fitDue = false; fitBook(); };
+    const fitNear = () => !FLd || flat() || pflat() || !!(fbox && (window.pageYOffset >= fbox.top * .10 || readerT() > 0));
+    const measureFly = () => {
+      fbox = readerBox(); sbox = {w: stageEl.clientWidth, h: stageEl.clientHeight}; bbox = null; fitDue = true;
+      if (fitNear()) fitNow(); else PF.task(() => { fitNow(); return false; }, {id: 'fly-fit', prio: 4});
+    };
     const flyLin = t => clamp((t - RD.hold) / (RD.open - RD.hold), 0, 1);       // доля пролёта: 0 — кадр зала, 1 — камера над журналом
     A.flyP = () => {
       if (!FLd || !fbox || pflat() || flat()) return 0;
@@ -402,13 +412,14 @@
     const PREP = () => pm() ? PREPS.phone : PREPS.pc;
     const hp = () => fbox && fbox.top > 0 ? window.pageYOffset / fbox.top : 0;                     // положение пользователя: доля пути до начала читалки
     const flyEng = () => { const f = A.jar && A.jar.fly; return f && f.preload && f.activate && f.gates ? f : null; };
-    const fp = {data: false, gl: false, log: []};
-    { const f0 = flyEng(), g = f0 && f0.gates(); fp.data = !!(g && g.data); fp.gl = !!(g && g.gl); A.flyWarm = fp.gl; }          // повторная инициализация страницы (после заставки, возврат): что уже запрошено у движка — известно по нему самому
+    const fp = {data: false, cmp: false, gl: false, log: []};
+    { const f0 = flyEng(), g = f0 && f0.gates(); fp.data = !!(g && g.data); fp.cmp = !!(g && (g.cmp || g.gl)); fp.gl = !!(g && g.gl); A.flyWarm = fp.gl; }          // повторная инициализация страницы (после заставки, возврат): что уже запрошено у движка — известно по нему самому
     const logPrep = (stage, why) => { const e = {stage, why, t: Math.round(performance.now()), y: Math.round(window.pageYOffset), hp: +hp().toFixed(3)}; fp.log.push(e); A.bc && A.bc('fly', stage + ': ' + why); };
     function flyData(why, urgent) { const f = flyEng(); if (!f || dead || !FLd) return !!fp.data; if (fp.data) { if (urgent) f.preload(true); return true; } fp.data = true; f.preload(!!urgent); logPrep('данные', why); return true; }          // urgent — по положению пользователя: основная сцена уступает сеть
+    function flyCompile(why) { const f = flyEng(); if (!f || dead || fp.cmp || fp.gl || !FLd || pm()) return !!fp.cmp; fp.cmp = true; f.prepare(); logPrep('компиляция', why); return true; }          // контекст и шейдеры пролёта без текстур (телефон — нет: лишний контекст стоит памяти)
     function flyGl(why) {
       const f = flyEng(); if (!f || dead || fp.gl || !FLd) return !!fp.gl;
-      flyData(why, true); fp.gl = true; A.flyWarm = true; ensureClean(); f.activate(); logPrep('графика', why);
+      fitNow(); flyData(why, true); fp.cmp = true; fp.gl = true; A.flyWarm = true; ensureClean(); f.activate(); logPrep('графика', why);
       if (!pm()) A.flyNear = true;                                  // компьютер: уменьшенные копии кадров пролёта (они малы) разворачиваются сразу после включения, а не когда пролёт уже начался — иначе при первой быстрой прокрутке герой→журнал полных ключей рядом нет, копий тоже нет, и кадры идут рывками
       return true;
     }
@@ -424,11 +435,12 @@
       if (dt >= 8) { const v = Math.abs(y - spd.y) / dt * 1000; spd.v = dt > 400 ? v : spd.v * .6 + v * .4; if (y !== spd.y) spd.dir = y > spd.y ? 1 : -1; spd.y = y; spd.t = n; }
       return spd.dir > 0 && spd.v > 30 && fbox ? Math.max(0, fbox.top - y) / spd.v * 1000 : Infinity;
     }
-    navHook = y => { if (!FLd || fp.gl || dead || pflat() || flat()) return; const top = (fbox || rbx()).top; if (y >= top * PREP().glSoft) prepareFly(true, 'переход к положению ' + Math.round(y / Math.max(1, top) * 100) + ' % пути'); };
+    navHook = y => { if (fitDue && FLd && !pflat() && !flat() && y >= (fbox || rbx()).top * .10) fitNow(); if (!FLd || fp.gl || dead || pflat() || flat()) return; const top = (fbox || rbx()).top; if (y >= top * PREP().glSoft) prepareFly(true, 'переход к положению ' + Math.round(y / Math.max(1, top) * 100) + ' % пути'); };
     let softKick = false;
     function flyPrep(t) {                                             // из readerUpdate (каждый кадр прокрутки): только сравнения, без вёрстки
       if (!FLd || dead || pflat() || flat()) return;
       const P = PREP(), h = hp(), e = eta(window.pageYOffset);
+      if (fitDue && (h >= .10 || t > 0)) fitNow();                      // подгонка книги (отложенная): подошли к читалке
       if (!fp.gl) {
         if (t > 0) prepareFly(true, 'пользователь в читалке');
         else if (h >= P.glForce) prepareFly(true, 'положение ' + Math.round(h * 100) + ' % пути');
@@ -445,6 +457,7 @@
       if (!FLd || flat() || pflat()) return;
       let miss = 0; const gone = id => { if (A.jar && A.jar.fly && !flyEng()) { PF.cancel(id); return true; } if (++miss > 60) { PF.cancel(id); return true; } return false; };          // движок мёртв (нет WebGL) или так и не появился — задача снимается, а не ждёт вечно
       PF.task(() => { flyData('простой после вступления'); return false; }, {id: 'fly-data', prio: 3, light: true, needs: () => { if (fp.data || dead) return false; if (gone('fly-data')) return false; const cn = navigator.connection; return !!flyEng() && !(cn && cn.saveData); }});          // основная сцена ещё качает кадры — данные идут в половину параллелизма (jar.js → lanesNow)
+      if (!pm()) PF.task(() => { flyCompile('тихое окно после вступления'); return false; }, {id: 'fly-cmp', prio: 3, needs: () => { if (fp.cmp || fp.gl || dead) return false; if (gone('fly-cmp')) return false; return !!flyEng() && fp.data && (!A.perf || !A.perf.quiet || A.perf.quiet(900)); }});          // сборка шейдеров второго движка в тишине (≥ 0,9 с без прокрутки, вступление прошло, герой дорисован и не качает/разворачивает кадры): диспетчер не пускает её ни во вступление, ни в прокрутку, ни пока герой разворачивает кадры
       PF.task(() => { flyGl('простой, положение ' + Math.round(hp() * 100) + ' % пути'); return false; }, {id: 'fly-gl', prio: 3, needs: () => { if (fp.gl || dead) return false; if (gone('fly-gl')) return false; return !!flyEng() && fp.data && hp() >= PREP().glSoft; }});
     }
 
@@ -454,7 +467,7 @@
       const hfs = hf.toFixed(3), gone = live && hf >= .985, hys = (live ? Math.max(0, Math.min(window.innerHeight * 1.2, window.pageYOffset - rbx().top - heroTail())) : 0).toFixed(1) + 'px';
       if (lv.hf !== hfs) { lv.hf = hfs; story.style.setProperty('--hf', hfs); }
       if (lv.gone !== gone) {
-        lv.gone = gone; story.classList.toggle('rd-gone', gone);
+        lv.gone = gone; story.classList.toggle('rd-gone', gone); A.heroGone = gone; if (!gone) { const hh = A.jar && A.jar.arch; if (hh && hh.poke) hh.poke(); }          // герой погас под журналом: его движок не рисует и не льёт текстуры (js/jar.js, hid), пока он не виден
         if (pm()) { const h = A.jar && A.jar.arch; if (h && !h.fly && h.lowOnly) h.lowOnly(gone); }          // телефон: герой погас — его полные кадры и спрайты баночки не нужны, видеопамять отдаём журналу (вернулись к герою — разворачиваются снова)
       }
       if (lv.hy !== hys && (live || lv.hy !== '0.0px')) { lv.hy = hys; story.style.setProperty('--hy', hys); }          // холсты героя стоят на месте, пока гаснут: сцена уезжает вверх, а они — вниз на столько же (в журнале, когда героя не видно, не пишем: это пересчёт стилей всей сцены героя)

@@ -365,6 +365,7 @@
     const canFetch = true;
     const PRESERVE = !!window.__ASTREYA_GL_PRESERVE;                                // проверки читают пиксели холстов
     /* диспетчер ресурсов (js/astreya-performance.js): герой — приоритет 1–2. Пока вступление и первый кадр героя не прошли, а запросы и разворачивания героя в работе, фоновые задачи (второй движок, страницы журнала) ждут */
+    if (!FLY) A.heroGone = false;
     if (!FLY && A.perf) { A.perf.set({noHero: false, heroDrawn: false, intro: true}); A.perf.probe('hero', () => dead ? {net: 0, up: 0} : {net: inflight, up: decN + decL + upQ.length}); }
 
     /* ---- состояние ---- */
@@ -389,7 +390,7 @@
          glGate   — «графический движок готов» (self.activate): контекст WebGL, шейдеры, разворачивание ближайших ключей, окно ключей в видеопамяти растёт постепенно (growR). Предзагрузка активацию не блокирует:
                     она не держит ни очередь, ни главный поток (никаких разворачиваний), а общие данные (дорожка камеры, метка) берутся из того же запроса.
        Герой (не пролёт) открыт целиком сразу. Совместимость: self.warm() = preload + activate (так вызывали раньше). */
-    let dirSign = 1, dataGate = !FLY, glGate = !FLY, dataUrgent = false;          // dataUrgent — данные запросил не простой, а положение пользователя (он подъезжает): основная сцена уступает сеть
+    let dirSign = 1, dataGate = !FLY, glGate = !FLY, cmpGate = !FLY, dataUrgent = false;          // dataUrgent — данные запросил не простой, а положение пользователя (он подъезжает): основная сцена уступает сеть
     let growR = FLY ? CFG.grow.start : 1e9, growT = 0;                                  // пролёт: окно ключей, которое разрешено разворачивать (растёт после активации, см. pumpDecode)
 
     /* ---- живой шар: вращается сам (≈ 7,5°/с, 60 fps) только в статике — на финальном экране героя с текстом (cp ≥ 0,995); на курсор не реагирует; во всей скролл-анимации (и когда её остановили посередине) стоит на месте: раньше вращение продолжалось на паузах и баночка подлагивала от лишних проходов шара (js/jar-gl.js рисует его поверх кадра зала с учётом глубины) ---- */
@@ -581,7 +582,7 @@
     const UPQ_MAX = () => PROF(isPortrait()).upq;         // не больше стольких развёрнутых кадров ждут загрузки в видеопамять: дальше новые не разворачиваем (иначе на быстром телефоне очередь растёт до сотен МБ)
     const winR = () => { if (!isPortrait()) return RES[0]; return FLY ? (A.lite ? 3 : PROF(true).flyWin) : RES[1]; };          // сколько полных ключей по обе стороны от положения держим в видеопамяти
     function pumpDecode() {
-      if (dead || !hall || trimmed) return;
+      if (dead || !hall || trimmed || (FLY && !glGate)) return;
       pumpLows();
       if (fast) return;
       const Rcap = ALLRES ? NH : winR(), R = Math.min(Rcap, growR), l = locate(cp);          // пролёт: окно растёт постепенно (growR), а не заливается разом после активации
@@ -648,11 +649,17 @@
       if (!okH) { root.classList.add('jar-off'); heroOff(); if (FLY) root.setAttribute('data-fly-why', 'createHall вернул null (WebGL2 / шейдеры)'); dead = true; try { h0.destroy(); j0 && j0.destroy(); } catch (e) { /* — */ } return; }
       hall = h0; jar = okJ ? j0 : null;
       hall.setSize(W, H); JW = JH = 0; sizeJar();
-      loadSphere();
-      if (jar && ds.lbl && !FLYBAKE) bmp(await lblBlob(), false).then(b => { if (jar) { jar.setLabel(b); labelReady = true; dirty = true; schedule(); } }).catch(() => {});
+      tailDone = false; if (!FLY || glGate) finishGL();          // пролёт, которому разрешена только компиляция (prepare), текстуры шара и метку не трогает: их возьмёт finishGL при activate
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); A.bc && A.bc('ctxlost', FLY ? 'fly' : 'hero'); hall = null; jar = null; resident.fill(0); resJ.fill(0); lowDone.fill(0); lowJDone.fill(0); lowBusy.fill(0); decL = 0; upQ.length = 0; shownP = -1; fast = false; lowN = lowJN = 0; }, false);
       cv.addEventListener('webglcontextrestored', () => { if (!dead) initGL().catch(() => {}); }, false);
-      pumpDecode(); schedule();
+      if (!FLY || glGate) { pumpDecode(); schedule(); }
+    }
+    /* вторая половина запуска графики (после того как контекст и шейдеры готовы): текстуры шара и метка баночки; идемпотентна на один экземпляр зала (после потери контекста initGL сбрасывает tailDone) */
+    let tailDone = false;
+    async function finishGL() {
+      if (tailDone || !hall) return; tailDone = true;
+      loadSphere();
+      if (jar && ds.lbl && !FLYBAKE) { try { const lb = await lblBlob(), b = await bmp(lb, false); if (jar) { jar.setLabel(b); labelReady = true; dirty = true; schedule(); } } catch (e) { /* — */ } }
     }
 
     /* ---- размер холстов ---- */
@@ -833,7 +840,10 @@
         } else if (!isPortrait() && !PHONE && govEdge && resScale <= floorR + 1e-6 && slowRun >= PROF(false).govSlow * 2 && now() - lastGov > 3000 && demoteTier('движение: кадры дольше цели ' + Math.round(base) + ' мс при минимальном холсте (dt ' + Math.round(dtEma) + ' мс)')) { slowRun = 0; lastGov = now(); }          // холст и кромки уже на минимуме, а кадры всё ещё медленные — класс ступенью ниже
         // сетку не режем: на ней держатся кромки (на половинной — пилообразные), а нагрузку даёт в основном число пикселей холста
       }
-      if (upQ.length) {
+      /* ГЕРОЙ НЕ ВИДЕН (журнал уже закрыл сцену: house.js → A.heroGone, третий проход, п. 5): его кадры не рисуем и фоновые заливки его текстур не делаем — два движка не конкурируют за видеокарту во время пролёта и листания.
+         Вернулись к залу — house.js вызывает poke(), всё догоняется. */
+      const hid = !FLY && A.heroGone === true;
+      if (upQ.length && !hid) {
         /* пролёт на мощном ПК держит в видеопамяти все 49 ключей (≈ 500 МБ): по журналу владельца они заливались пачкой за 0,7 с (f24 → f49) в момент первой прокрутки героя — рваные кадры в начале. Пока герой ещё листают
            (пролёт не начался, pT = 0), ключи пролёта заливаются по одному не чаще раза в UP_GAP_FW мс; в паузе прокрутки — как раньше, быстро */
         const heroPhase = FLY && !PHALL && ALLRES && pT <= 0;
@@ -842,7 +852,7 @@
         const starve = mv && !WEAK && !fast && hall && !resident[kNear(cp)];          // мощный ПК: у положения нет полного ключа (быстрая первая прокрутка) — картинка идёт по ближайшему и рвётся; пауза между заливками здесь вредна
         if (!mv || starve || performance.now() - lastUp >= (performance.now() < slowUpUntil ? Math.max(gap, 150) : gap)) flushUploads(mv ? (starve ? 7 : 2.5) : 8);          // одна заливка длилась > 30 мс (видеокарта занята, драйвер ждёт её очередь): 5 с реже — не чаще раза в 150 мс
       }          // телефон: в движении тяжёлая загрузка не чаще раза в UP_GAP_P мс (иначе каждый кадр с хвостом)                // по одной-две тяжёлые текстуры за кадр; в покое — быстрее
-      if ((inView || !firstDrawn) && hall && (dirty || Math.abs(cp - paintedP) > 1e-7)) {
+      if ((inView || !firstDrawn) && hall && !hid && (!FLY || glGate) && (dirty || Math.abs(cp - paintedP) > 1e-7)) {
         if (paint(t)) { paintedP = cp; dirty = false; } else dirty = true;
       }
       if (inView && hall) { pumpDecode(); }
@@ -850,7 +860,7 @@
       if (FLY && !glGate && (A.flyWarm || pT > 0)) openGL();              // читалка подошла (или разрешила заранее) — пролёт поднимается; страховка: house.js включает его раньше (по положению пользователя)
       (A.jarBusy || (A.jarBusy = {hero: false, fly: false}))[FLY ? 'fly' : 'hero'] = !!(FLY && (decN > 0 || upQ.length > 0 || inflight > 0));          // для регулятора героя: пролёт сейчас грузит кадры
       perfRing[perfN++ % perfRing.length] = performance.now() - w0;
-      if (cp !== target || vp !== 0 || upQ.length || (dirty && !firstDrawn) || (inView && (t - lastMove <= IDLE_TAIL || Math.abs(target - cp) > 1e-7))) requestAnimationFrame(tick); else running = false;
+      if (cp !== target || vp !== 0 || (upQ.length && !hid) || (dirty && !firstDrawn && (!FLY || glGate)) || (inView && (t - lastMove <= IDLE_TAIL || Math.abs(target - cp) > 1e-7))) requestAnimationFrame(tick); else running = false;
     }
     let lastGov = -1e9, restoreT = 0;
     const now = () => performance.now();
@@ -915,7 +925,8 @@
     set = dirOf();
     measureStatic();
     sizeCanvas();
-    const boot = () => initGL().then(() => { if (!dead) { pumpDecode(); schedule(); } }).catch(e => { root.classList.add('jar-off'); heroOff(); if (FLY) root.setAttribute('data-fly-why', 'ошибка запуска: ' + (e && e.message || e)); dead = true; });
+    let booted = false;
+    const boot = () => { if (booted) return Promise.resolve(); booted = true; return initGL().then(() => { if (!dead && (!FLY || glGate)) { pumpDecode(); schedule(); } }).catch(e => { root.classList.add('jar-off'); heroOff(); if (FLY) root.setAttribute('data-fly-why', 'ошибка запуска: ' + (e && e.message || e)); dead = true; }); };
     /* этап A: данные (без WebGL). Дорожка камеры, метка и текстуры шара — заранее, они малы; затем ключи (pump) */
     function openData(urgent) {
       if (urgent) dataUrgent = true;
@@ -924,7 +935,10 @@
       pump();
     }
     /* этап B: графика (контекст WebGL, шейдеры, разворачивание ближайших ключей); данные, если их ещё не просили, просим теперь; идущая предзагрузка ему не мешает */
-    function openGL() { if (glGate) return; glGate = true; A.bc && A.bc('fly', 'графика'); if (!dataGate) openData(); boot(); pump(); schedule(); }          // пролёт поднимается (контексты WebGL, шейдеры), только когда читалка его позвала: страница при открытии не платит за вторую сцену
+    /* этап B0, «компиляция» (prepare): контекст WebGL и шейдеры пролёта — в тихое окно после вступления, пока пользователь не двигается; текстуры, шар, метка и разворачивание ключей не трогаются (их включает activate).
+       Третий проход: сборка шейдеров и приёмка программ (progFinish: запросы к видеокарте) раньше шли в момент прокрутки к журналу (loaf 165–184 мс «jar-gl.js tick» в журнале владельца) */
+    function openCompile() { if (cmpGate || glGate) return; cmpGate = true; A.bc && A.bc('fly', 'компиляция (без текстур)'); if (!dataGate) openData(); boot(); }
+    function openGL() { if (glGate) return; glGate = true; A.bc && A.bc('fly', 'графика'); if (!dataGate) openData(); if (booted) { if (hall) { finishGL(); pumpDecode(); schedule(); } } else boot(); pump(); schedule(); }          // пролёт поднимается (контексты WebGL, шейдеры), только когда читалка его позвала: страница при открытии не платит за вторую сцену
     pump(); if (!FLY) boot();
     schedule();
     const uOf = () => { const l = locate(cp); return l.k + l.t; };
@@ -936,8 +950,9 @@
       govForce(k) { resScale = k; sizeCanvas(); armRestore(); schedule(); },          // для проверок: как если бы регулятор нагрузки снизил холст до k; через ≈ 1,4 с покоя он должен вернуться к полному
       /* для проверок: только уменьшенные копии (полные кадры и спрайты выгружены и не разворачиваются) — так выглядит прокрутка, пока рядом нет полных кадров */
       lowOnly(on) { lowOnlyF = !!on; if (on && hall) { for (let k = 0; k < NH; k++) { if (resident[k]) { hall.dropKey(k); resident[k] = 0; } if (resJ[k] && jar) { jar.dropSprite(k); resJ[k] = 0; } } } dirty = true; schedule(); },
-      retune() { dirty = true; schedule(); },          // класс понижен (demoteTier): следующее движение применит новые значения (startLf → applyLearned → sizeCanvas)
-      fly: FLY, preload(urgent) { if (FLY) { openData(urgent); if (urgent) pump(); } }, activate() { if (FLY) openGL(); }, warm() { if (FLY) openGL(); }, gates: () => ({data: dataGate, gl: glGate, ready: !!hall && firstDrawn, loaded: loadedKeys, n: NH}),          // preload — этап A (данные, без WebGL), activate — этап B (графика), warm — оба, как раньше
+      retune() { dirty = true; schedule(); },
+      poke() { dirty = true; schedule(); },          // герой снова виден (house.js): догнать отложенные заливки и кадр          // класс понижен (demoteTier): следующее движение применит новые значения (startLf → applyLearned → sizeCanvas)
+      fly: FLY, prepare() { if (FLY) openCompile(); }, preload(urgent) { if (FLY) { openData(urgent); if (urgent) pump(); } }, activate() { if (FLY) openGL(); }, warm() { if (FLY) openGL(); }, gates: () => ({data: dataGate, cmp: cmpGate, gl: glGate, ready: !!hall && firstDrawn, loaded: loadedKeys, n: NH}),          // preload — этап A (данные, без WebGL), activate — этап B (графика), warm — оба, как раньше
       /* телефон: пока читатель далеко от этого движка (герой — когда он погас, пролёт — когда журнал уже открыт), его видеопамять отдаётся: полные кадры, уменьшенные копии, спрайты, холсты в 2×2.
          Пролёт оставляет последний кадр целиком и три последних уменьшенных (подложка под журналом). trim(false) — всё разворачивается снова от положения (первыми — ближайшие кадры); ready() — можно ли нарисовать текущее положение */
       shrink(n) {                                                                      // вернулись выше конца героя: ключи пролёта дальше первых n (и их копии) отдаём — на подъезде к концу героя они развернутся снова
@@ -970,7 +985,7 @@
         return {p: cp, pTarget: pT, u: uOf(), N: NH, loaded: loadedKeys, set, gl: !!hall, drawn: lastDraw, firstDrawn, resident: res, residentJar: resj, lows: lo, lowSprites: loj, resScale, tier: TIER, learned, dispMs: A.dispMs, dispSlow: A.dispSlow, govChanges, fast, up: {full: upN.full, low: upN.low, queued: upQ.length}, rest: vp === 0 && Math.abs(cp - pT) < 1e-5,
           jar: {loaded: blobs.j.filter(Boolean).length, n: NH, shown: jarShown, sprites: resj, label: labelReady},
           sphere: {ready: !!(hall && hall.sphereReady), yaw: sph.yaw, cur: [sph.hx, sph.hy], running: !!sph.raf, still: scrolling()}, jarOk: lastJarOk, fastNow: fast, trimmed,
-          gate: {data: dataGate, gl: glGate}, grow: growR, net: inflight, decoding: decN, size: [W, H, JW, JH], perf: {n: perfN, mean: ring.length ? ring.reduce((s, v) => s + v, 0) / ring.length : 0, p95: ring.length ? ring[Math.floor(ring.length * 0.95)] : 0, max: ring.length ? ring[ring.length - 1] : 0}};
+          gate: {data: dataGate, cmp: cmpGate, gl: glGate}, grow: growR, net: inflight, decoding: decN, size: [W, H, JW, JH], perf: {n: perfN, mean: ring.length ? ring.reduce((s, v) => s + v, 0) / ring.length : 0, p95: ring.length ? ring[Math.floor(ring.length * 0.95)] : 0, max: ring.length ? ring[ring.length - 1] : 0}};
       },
       destroy() { dead = true; destroyGL(); for (const k in blobs) blobs[k].fill(null); }
     };

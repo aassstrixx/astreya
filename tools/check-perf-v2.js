@@ -171,12 +171,17 @@ const INIT = `(() => {
     // ждём простоя героя: ступень «данные» стартует сама, но без WebGL
     const dataOn = await wf(p, () => { const f = window.Astreya.jar.fly; return !!(f && f.gates && f.gates().data); }, null, 90000);
     const tData = await p.evaluate(() => performance.now());
-    const c1 = await pf(p), g1 = await gates(p);
-    t(dataOn && g1.gl === false, 'простой: ступень «данные» (предзагрузка Blob) включилась сама, ступень «графика» — нет', g1);
-    t(!c1.ctx.some(c => c[1] === 'fly') && !c1.prog.fly && !(c1.tex.fly > 0), 'предзагрузка данных не создаёт контекст WebGL, не собирает шейдеры, не создаёт текстуры пролёта', c1);
-    await p.waitForTimeout(6000);
+    const snap1 = await p.evaluate(() => { const f = window.Astreya.jar.fly, o = window.__pf; return {g: f.gates(), fly: o.ctx.filter(c => c[1] === 'fly').length, prog: o.prog.fly || 0, tex: o.tex.fly || 0}; });
+    t(dataOn && snap1.g.gl === false, 'простой: ступень «данные» (предзагрузка Blob) включилась сама, ступень «графика» — нет', snap1);
+    t(snap1.g.cmp || (snap1.fly === 0 && !snap1.prog && !snap1.tex), 'предзагрузка данных не создаёт контекст WebGL, не собирает шейдеры, не создаёт текстуры пролёта (пока не началась «компиляция»)', snap1);
+    // ступень «компиляция»: контекст и шейдеры второго движка — в тихое окно после вступления, пока пользователь не двигается; текстур и разворачивания ключей нет
+    const cmpOn = await wf(p, () => window.Astreya.jar.fly.gates().cmp, null, 60000);
+    await p.waitForTimeout(2500);
+    const snap2 = await p.evaluate(() => { const f = window.Astreya.jar.fly, o = window.__pf, st = f.state(); return {g: f.gates(), fly: o.ctx.filter(c => c[1] === 'fly').length, prog: o.prog.fly || 0, tex: o.tex.fly || 0, res: st.resident, drawn: !!st.firstDrawn, prep: window.Astreya.house.readerState().prep.log.map(e => e.stage)}; });
+    t(cmpOn && snap2.g.gl === false && snap2.fly >= 1 && snap2.prog >= 1 && snap2.tex <= 8 && snap2.res === 0 && !snap2.drawn, 'тихое окно после вступления: контекст и шейдеры второго движка готовы («компиляция»), ключей в видеопамяти 0 (только технические текстуры-заглушки: ' + snap2.tex + '), кадров не рисует', snap2);
+    t(snap2.prep.indexOf('компиляция') >= 0 && snap2.prep.indexOf('графика') < 0 && snap2.g.data, 'порядок подготовки: данные → компиляция; «графика» ещё не включена', snap2.prep);
     const c2 = await pf(p), s2 = await p.evaluate(() => window.Astreya.jar.fly.state());
-    t(!c2.ctx.some(c => c[1] === 'fly') && s2.loaded > 0 && s2.resident === 0, 'данные грузятся без разворачивания: ключей получено ' + s2.loaded + '/' + s2.N + ', в видеопамяти 0, таймера на запуск графики нет', {loaded: s2.loaded, resident: s2.resident, ctx: c2.ctx});
+    t(s2.loaded > 0 && s2.resident === 0, 'данные грузятся без разворачивания: ключей получено ' + s2.loaded + '/' + s2.N + ', в видеопамяти 0, таймера на запуск графики нет', {loaded: s2.loaded, resident: s2.resident, ctx: c2.ctx});
     t(await p.evaluate(() => (window.Astreya.jarNet || {}).fly <= 3), 'предзагрузка: запросов одновременно не больше CFG.preload (mid: 3)', await p.evaluate(() => window.Astreya.jarNet));
     // подъезжаем: пауза на мягком пороге (30 %) — графика поднимается в свободное время, как только герой освободился (в программном рендере он занят долго — тогда сработает срочное условие ниже)
     const bx = await box(p);
@@ -251,7 +256,7 @@ const INIT = `(() => {
     const p = await open('diag=1', {phone: true}); await heroDrawn(p); await p.waitForTimeout(3500);
     const g0 = await gates(p), c0 = await pf(p);
     t(g0 && g0.gl === false && !c0.ctx.some(c => c[1] === 'fly'), 'телефон: после загрузки второй движок не запущен (раньше — через 9 с покоя)', {g0});
-    const bx = await box(p); await scrollTo(p, Math.round(bx.top * 0.5), 900); await p.waitForTimeout(3000);
+    const bx = await box(p); await scrollTo(p, Math.round(bx.top * 0.5), 900); await wf(p, () => window.Astreya.house.readerState().prep.gl, null, 25000);
     const r = await rs(p);
     t(r.prep.gl, 'телефон: на 50 % пути пролёт подготовлен', r.prep);
     t(p._errs.length === 0, 'телефон: ошибок в консоли нет', p._errs);
@@ -273,7 +278,7 @@ const INIT = `(() => {
     t(dataOn, 'iPhone: без requestIdleCallback диспетчер всё равно доходит до задач (запасной механизм): данные пролёта предзагружаются без WebGL');
     const c1 = await pf(p);
     t(!c1.ctx.some(c => c[1] === 'fly') && !(c1.tex.fly > 0), 'iPhone: предзагрузка не создаёт контекст и текстуры пролёта', c1);
-    const bx = await box(p); await scrollTo(p, Math.round(bx.top * 0.5), 900); await p.waitForTimeout(3000);
+    const bx = await box(p); await scrollTo(p, Math.round(bx.top * 0.5), 900); await wf(p, () => window.Astreya.house.readerState().prep.gl, null, 25000);
     const r = await rs(p);
     t(r.prep.gl && r.prep.log.some(e => e.stage === 'графика') && !p._errs.length, 'iPhone: на 50 % пути пролёт подготовлен по положению, ошибок нет', {log: r.prep.log.map(e => e.stage + ':' + e.why), errs: p._errs});
     await p._ctx.close();
@@ -324,6 +329,39 @@ const INIT = `(() => {
     const q1 = await pg.evaluate(() => ({ok: typeof window.Astreya.perf.quiet === 'function', scr: window.Astreya.perf.scrolling()}));
     t(q1.ok && q1.scr === false, 'диспетчер: quiet() / scrolling() доступны для замера частоты экрана', q1);
     await pg.close(); await ctx.close();
+  }
+
+  {
+    /* ===== третий проход: замер частоты экрана (экран ≈ 30 Гц и быстрый) и «герой не виден — не рисует» ===== */
+    for (const [ms, slow] of [[33.3, true], [16.7, false]]) {
+      const ctx = await b.newContext({viewport: {width: 1280, height: 720}, locale: 'ru-RU', ignoreHTTPSErrors: true});
+      await ctx.addInitScript(INIT);
+      await ctx.addInitScript('(() => { window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), ' + ms + '); })();');          // экран с интервалом кадра ms (подмена requestAnimationFrame)
+      const pg = await ctx.newPage(); pg._errs = []; pg.on('pageerror', e => pg._errs.push(String(e.message).slice(0, 160)));
+      await pg.route(/^https:\/\/fonts\./, r => r.abort()); await pg.route('**/api/assistant/status', r => r.fulfill({status: 200, contentType: 'application/json', body: '{"ai":false}'}));
+      await pg.goto(srv.url + '/index.html?tier=mid&diag=1&disp=0', {waitUntil: 'commit'});
+      await wf(pg, () => window.Astreya && window.Astreya.perf, null, 60000);
+      await pg.evaluate(() => { window.Astreya.perf.quiet = () => true; });          // «тишина» подтверждаем сами: в программном GL страница никогда не бывает тихой
+      const ok = await wf(pg, () => window.Astreya.dispKnown, null, 60000);
+      const r = await pg.evaluate(() => ({known: window.Astreya.dispKnown, slow: window.Astreya.dispSlow, ms: window.Astreya.dispMs, b: window.Astreya.dispBudget(), mem: localStorage.getItem('astreya-disp')}));
+      t(ok && r.slow === slow && (slow ? r.ms >= 28 && r.b >= 33 && !!r.mem : r.ms < 24 && r.b === 16.67), 'частота экрана: подмена интервала кадра ' + ms + ' мс → ' + (slow ? 'экран ≈ 30 Гц (цель регулятора ≈ 33 мс, результат записан)' : 'быстрый экран (цель 16,7 мс)'), r);
+      await ctx.close();
+    }
+    const ctx2 = await b.newContext({viewport: {width: 1280, height: 720}, locale: 'ru-RU', ignoreHTTPSErrors: true});
+    await ctx2.addInitScript(INIT);
+    const pg = await ctx2.newPage(); pg._errs = []; pg.on('pageerror', e => pg._errs.push(String(e.message).slice(0, 160)));
+    await pg.route(/^https:\/\/fonts\./, r => r.abort()); await pg.route('**/api/assistant/status', r => r.fulfill({status: 200, contentType: 'application/json', body: '{"ai":false}'}));
+    await pg.goto(srv.url + '/index.html?tier=mid&diag=1', {waitUntil: 'commit'}); await heroDrawn(pg);
+    const bx = await box(pg);
+    const g0 = await pg.evaluate(() => window.Astreya.heroGone === true);
+    await pg.evaluate(y => window.scrollTo({top: y, behavior: 'instant'}), bx.top + Math.round(bx.tot * 0.35));
+    await wf(pg, () => window.Astreya.flyDrawn === true, null, 40000);
+    for (let i = 0; i < 4; i++) { await pg.waitForTimeout(500); await pg.evaluate(() => window.scrollBy(0, 2)); }          // живой пользователь не стоит неподвижно: события прокрутки доводят затухание героя
+    const gone = await wf(pg, () => window.Astreya.heroGone === true, null, 30000);
+    await pg.evaluate(() => window.Astreya.house.hall());
+    const back = await wf(pg, () => window.Astreya.heroGone === false && window.Astreya.jar.arch.ready(), null, 40000);
+    t(!g0 && gone && back && !pg._errs.length, 'герой не виден (журнал закрыл сцену) — его движок не рисует и не льёт текстуры (heroGone); вернулись к залу — герой снова готов, ошибок нет', {g0, gone, back, errs: pg._errs});
+    await ctx2.close();
   }
 
   await b.close(); srv.close();
