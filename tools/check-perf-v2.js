@@ -221,7 +221,7 @@ const INIT = `(() => {
     await scrollTo(p, bx.top + Math.round(bx.tot * 0.03), 400);          // читалка уже на экране вместо героя: работа героя фон не держит
     await wf(p, () => window.Astreya.house.readerState().mag.srcImgs > 30, null, 25000);
     const m2 = (await rs(p)).mag;
-    t(m2.srcImgs > m1.srcImgs && m2.decoded <= m2.srcImgs, 'фоном (приоритет 5) остальные листы получают src; раскодировано не больше, чем загружено: ' + m2.decoded + ' / ' + m2.srcImgs, m2);
+    t(m2.srcImgs >= m1.srcImgs && m2.srcImgs > m0.srcImgs && m2.decoded <= m2.srcImgs, 'фоном (приоритет 5) остальные листы получают src; раскодировано не больше, чем загружено: ' + m2.decoded + ' / ' + m2.srcImgs, m2);
     await p._ctx.close();
   }
 

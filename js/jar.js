@@ -279,14 +279,21 @@
   let tierWatchOn = false;
   function tierWatch() {
     if (tierWatchOn || DEV.forced || PHONE || DEV.ios || TIER === 'low') return; tierWatchOn = true;
-    const t0 = performance.now(), a = []; let last = 0;
+    const t0 = performance.now(), a = []; let last = 0, hiddenSeen = false;
     const f = t => {
       const el = t - t0;
+      if (document.hidden) hiddenSeen = true;
       if (last && el >= 1500 && el <= 4500 && !document.hidden) a.push(t - last);
       last = t;
       if (el < 4600) return requestAnimationFrame(f);
-      if (a.length < 20) { if (A.bc) A.bc('watch', 'кадров в окне мало: ' + a.length); return; }
-      const s = a.slice().sort((x, y) => x - y), p95 = s[Math.floor(s.length * 0.95)], b = dispBudget(), thr = Math.max(40, b * 1.4), share = a.filter(x => x > thr).length / a.length;
+      if (hiddenSeen) { if (A.bc) A.bc('watch', 'вкладка пряталась — решение не принимаем'); return; }
+      const b = dispBudget(), thr = Math.max(40, b * 1.4);
+      if (a.length < 20) {                                                          // за 3 с меньше 20 кадров — это уже средний кадр дольше 150 мс: страница не успевает, даже не набрав выборки
+        const mean = 3000 / Math.max(1, a.length); if (A.bc) A.bc('watch', 'кадров в окне ' + a.length + ' (средний ≈ ' + Math.round(mean) + ' мс)');
+        if (mean > thr) demoteTier('первые секунды: всего ' + a.length + ' кадров за 3 с (средний ≈ ' + Math.round(mean) + ' мс при цели ' + Math.round(b) + ' мс)', true);
+        return;
+      }
+      const s = a.slice().sort((x, y) => x - y), p95 = s[Math.floor(s.length * 0.95)], share = a.filter(x => x > thr).length / a.length;
       if (A.bc) A.bc('watch', 'p95 ' + Math.round(p95) + ' мс, дольше ' + Math.round(thr) + ' мс: ' + Math.round(share * 100) + ' %');
       if (p95 > thr || share >= 0.25) demoteTier('первые секунды: p95 кадра ' + Math.round(p95) + ' мс при цели ' + Math.round(b) + ' мс, доля кадров дольше ' + Math.round(thr) + ' мс — ' + Math.round(share * 100) + ' %', true);
     };
