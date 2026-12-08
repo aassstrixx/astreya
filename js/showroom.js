@@ -482,5 +482,15 @@
     /* для перелёта в окно просмотра (gallery.js): упаковка товара на сцене и её рамка */
     flightSrc: id => { if (!S || !S.root.isConnected) return null; const rec = S.items.get(id); if (!rec || rec.el.classList.contains('is-gone')) return null; const el = rec.el.querySelector('.shw-ph'); return el ? {el, img: rec.el.querySelector('.shw-img'), rect: el.getBoundingClientRect()} : null; }
   };
-  const prev = A.initPage; A.initPage = function () { if (prev) prev.apply(this, arguments); const s = ensure(); if (s) { syncUI(); layout(); } };
+  const prev = A.initPage; A.initPage = function () { if (prev) prev.apply(this, arguments); revealWorld(); const s = ensure(); if (s) { syncUI(); layout(); } };
+  /* слои сцены (стена, арка, ниша, подиумы, ваза) показываем только целиком разобранными: на медленной сети браузер выводит большую картинку кусками (и слои приходят в разное время), и сцена выглядела обрезанной —
+     прямоугольные куски стены, подиумы на пустом фоне. Сначала всегда стена-основа (shell), остальные слои плавно проявляются поверх неё по мере готовности; страховка — через 15 с показать всё как есть */
+  function revealWorld() {
+    const w = document.querySelector('[data-shw-world]'); if (!w || w.dataset.rv) return; w.dataset.rv = '1';
+    const L = [].slice.call(w.querySelectorAll('img.shw-ly')), base = L.filter(i => i.classList.contains('shw-ly-shell'))[0];
+    const dec = i => (i.decode ? i.decode() : new Promise(r => { if (i.complete) r(); else i.addEventListener('load', r, {once: true}); })).catch(() => {}), show = i => i.classList.add('is-in');
+    setTimeout(() => L.forEach(show), 15000);
+    (base ? dec(base) : Promise.resolve()).then(() => { if (base) show(base); L.filter(i => i !== base).forEach(i => dec(i).then(() => show(i))); });
+  }
+  revealWorld();
 })();
