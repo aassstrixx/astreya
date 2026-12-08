@@ -25,16 +25,11 @@
     const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); off.push(() => t.removeEventListener(ev, fn, o)); };
     off.push(() => document.body.classList.remove('house-reading'));
     let dead = false; off.push(() => { dead = true; });                           // таймеры прошлого запуска init() (warmFly и др.) после повторной инициализации ничего не делают
+    /* общий диспетчер ресурсов (js/astreya-performance.js): фоновые задачи страницы идут через него (приоритеты: 3 — подготовка перехода, 4 — картинки ближайших страниц, 5 — остальное). Нет файла — упрощённый запасной вариант без ожидания простоя */
+    const PF = A.perf || {can: () => '', cancel() {}, kick() {}, idle: (fn, t) => setTimeout(fn, 60), task(fn, o) { let live = true, tm = setTimeout(function again() { tm = 0; if (live && fn() === true && o && o.step) tm = setTimeout(again, 120); else live = false; }, 800); return {cancel() { live = false; clearTimeout(tm); }, get pending() { return live; }}; }};
+    off.push(() => { PF.cancel('fly-data'); PF.cancel('fly-gl'); PF.cancel('mag-dec'); PF.cancel('mag-src'); });
     const reader = $('#house-reader'), mag = $('#mag');
     if (!reader || !mag) return;
-    /* картинки журнала по приближению: у них data-src (src/pages/home-house.js → deferImgs); адрес подставляем, когда до читалки остаётся ~0,4 экрана (читалка начинается через 2,6–3 экрана от верха; книга раскрывается лишь в её глубине) — раньше всё грузилось при открытии страницы и мешало кадрам зала */
-    (function () {
-      const imgs = $$('img[data-src]', mag); if (!imgs.length) return;
-      let io = null, done = false;
-      const go = () => { if (done) return; done = true; if (io) io.disconnect(); imgs.forEach(i => { const u = i.getAttribute('data-src'); if (u) { i.src = u; i.removeAttribute('data-src'); } }); };
-      if ('IntersectionObserver' in window) { io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) go(); }, {rootMargin: '40% 0px'}); io.observe(reader); off.push(() => { if (io) io.disconnect(); }); } else go();
-    })();
-
     const book = $('.mag-book', mag), leaves = $$('.leaf', mag), N = leaves.length;
     const stEl = $('.mag-st', mag), pvB = $('.mag-pv', mag), nxB = $('.mag-nx', mag), scroller = $('.leaves', mag);
     const ids = $$('.pg-r[data-room]', mag).map(el => el.getAttribute('data-room'));            // комнаты в порядке страниц журнала
@@ -47,7 +42,8 @@
     const stageH = el => { const st = el && (el.classList.contains('hr-stage') ? el : el.firstElementChild); return st && st.offsetHeight && getComputedStyle(st).position === 'sticky' ? st.offsetHeight : window.innerHeight; };          // высота закреплённой сцены (100lvh) — постоянная; innerHeight на телефоне прыгает с панелью браузера, от неё прогресс дёргался
     const heroTail = () => (A.heroTail ? A.heroTail() : 0);          // хвост сцены героя (телефон): она стоит ещё столько же, пока гаснут холсты (js/jar.js, css/house.css)
     const hallY = () => story.classList.contains('jar-off') ? Math.max(0, abs(story)) : Math.max(0, abs(story) + story.offsetHeight - stageH(story) - heroTail());       // конец закреплённой сцены: герой стоит в готовом кадре зала
-    const jump = y => window.scrollTo({top: Math.round(y), behavior: 'instant'});                // «instant» — мимо html{scroll-behavior:smooth}
+    let navHook = null;                                                                          // переход по ссылке / оглавлению / кнопке за порог подготовки: пролёт готовим срочно (ставится в блоке «подготовка пролёта»)
+    const jump = y => { if (navHook) navHook(y); window.scrollTo({top: Math.round(y), behavior: 'instant'}); };                // «instant» — мимо html{scroll-behavior:smooth}
     /* Выход из журнала. После последнего разворота сцена не уезжает сразу: ещё ≈ 70 vh (ПК — отдельный участок, высота читалки больше на --hrx) или последние 50 vh выдержки (телефон — внутри неё)
        закреплённая сцена плавно растворяется в молочный фон страницы (--xo → .hr-exit), и только потом уезжает вверх: раньше журнал и стол резко обрывались прямой кромкой на следующем блоке.
        readerBox().total — по-прежнему длина пути читалки без этого участка: все доли пути (RD) остались прежними */
@@ -76,17 +72,100 @@
        («Возникла повторяющаяся проблема»). Рядом с читаемым разворотом держим пять листов, остальные — display:none (css/house.css, .is-far): их слои и фото освобождаются, а подгружаются они за два листа до появления */
     let nearK = -9, nearK0 = -9;
     const chatLeaf = (() => { const el = $('.mp-chat', mag), l = el && el.closest('.leaf'); return l ? leaves.indexOf(l) : -1; })();
-    const warmedK = new Set();
     function holdImgs(k, keep) {
       $$('img', leaves[k]).forEach(im => {
         if (keep) { if (im.dataset.hsrc) { im.setAttribute('src', im.dataset.hsrc); delete im.dataset.hsrc; if (im.dataset.hset) { im.setAttribute('srcset', im.dataset.hset); delete im.dataset.hset; } } }
-        else if (im.hasAttribute('src') && !im.dataset.hsrc) { im.dataset.hsrc = im.getAttribute('src'); if (im.hasAttribute('srcset')) { im.dataset.hset = im.getAttribute('srcset'); im.removeAttribute('srcset'); } im.removeAttribute('src'); warmedK.delete(k); }
+        else if (im.hasAttribute('src') && !im.dataset.hsrc) { im.dataset.hsrc = im.getAttribute('src'); if (im.hasAttribute('srcset')) { im.dataset.hset = im.getAttribute('srcset'); im.removeAttribute('srcset'); } im.removeAttribute('src'); J.forget(k, im); }
       });
     }
-    function warmLeaf(k) {
-      if (k < 0 || k >= N || warmedK.has(k)) return; warmedK.add(k);
-      $$('img', leaves[k]).forEach(im => { try { im.loading = 'eager'; if (im.decode) im.decode().catch(() => {}); } catch (e) { /* — */ } });
-    }
+    /* ---------- картинки журнала (PERFORMANCE-V2, этап 5) ----------
+       Раньше было три независимых механизма: подстановка src у ВСЕХ ≈ 130 картинок разом, когда до читалки оставалось 0,4 экрана (сотни запросов в момент подъёма пролёта), и два «прогрева» по таймеру (warm через 2,5 с простоя, warmPages через 5 с):
+       они вызывали decode() у всех картинок журнала, но на тот момент у них ещё не было src (только data-src) — то есть были пустыми холостыми проходами, а при открытии страницы в глубине (восстановление прокрутки) раскодировали бы
+       все 133 картинки разом. Теперь один механизм J:
+         • src выставляется по близости к читаемому развороту: лист c (справа его лицо, слева оборот листа c−1) и соседи, а не все сразу: при подходе к читалке — c−1…c+1, при листании — до ±2, остальные листы — по одному в свободное время (приоритет 5);
+         • раскодирование (decode) — только у ближайших листов: сейчас читаемый и следующий (c−1…c+1) без ожидания остановки прокрутки (листание и есть прокрутка), следующие (c±2) — в фоне (приоритет 4, уступает прокрутке);
+           в работе не больше 2–4 разворачиваний одновременно (по классу устройства), по 2–4 за свободный промежуток;
+         • «подготовка» (prime): когда пользователь прошёл ≈ пятую часть пути героя, первые листы уже получают src и раскодируются (фоном), чтобы к первому развороту всё было готово;
+         • ленточные режимы (без пролёта, «меньше движения») — как раньше: всё сразу, когда читалка близко;
+         • телефон: окно держит holdImgs (±3), J подставляет и раскодирует только внутри него (leafNow).
+       Тяжёлый лист — 4-й (бренды, ≈ 50 картинок): его картинки раскодируются порциями, а не залпом. */
+    const J = (() => {
+      const imgs = leaves.map(l => $$('img', l)), srcSet = new Set(), decoded = new WeakSet(), inDec = new Set();
+      const st = {primed: false, near: false, dec: 0, decTotal: 0, srcN: 0, plan: 0, far: null, nearT: 0};
+      const cap = () => A.tier === 'low' ? 2 : A.tier === 'mid' ? 3 : 4, per = () => A.tier === 'low' ? 2 : 4;
+      const cur = () => pm() ? Math.floor(p) : s;
+      const prox = c => { const a = []; for (let d = 0; d < N; d++) { if (c + d < N) a.push(c + d); if (d && c - d >= 0) a.push(c - d); } return a; };          // листы по близости к читаемому: c, c−1, c+1, c−2, c+2 … (вперёд раньше назад: листают чаще вперёд)
+      const order = c => { const a = prox(c).sort((x, y) => Math.abs(x - c) - Math.abs(y - c) || y - x); return a; };
+      function setSrc(k) {
+        if (k < 0 || k >= N || srcSet.has(k)) return; srcSet.add(k);
+        imgs[k].forEach(i => { const u = i.getAttribute('data-src'); if (u) { i.src = u; i.removeAttribute('data-src'); st.srcN++; } });
+      }
+      /* в работе ли разворачивание картинки и нужно ли оно: у картинки есть src (ещё нет — ждёт setSrc), она не раскодирована и сейчас не разворачивается */
+      const todo = i => i.getAttribute('src') && !decoded.has(i) && !inDec.has(i);
+      function decodeOne(i) {
+        inDec.add(i); st.dec++;
+        const fin = () => { inDec.delete(i); st.dec--; decoded.add(i); st.decTotal++; if (st.near || st.primed) kick(); };
+        try { (i.decode ? i.decode() : Promise.resolve()).then(fin, fin); } catch (e) { fin(); }
+      }
+      /* шаг раскодирования: до per() картинок из листов по близости, не больше cap() в работе; radius — до какого листа (от читаемого) раскодируем. Возвращает true, если в радиусе ещё есть что раскодировать (и нет упора в cap) */
+      function step(radius) {
+        const c = cur(); let n = 0, more = false;
+        for (const k of order(c)) {
+          if (Math.abs(k - c) > radius) break;
+          if (!srcSet.has(k)) continue;
+          for (const i of imgs[k]) {
+            if (!todo(i)) continue;
+            if (st.dec >= cap() || n >= per()) return true;
+            decodeOne(i); n++; more = true;
+          }
+        }
+        return more;
+      }
+      const hasWork = radius => { const c = cur(); return order(c).some(k => Math.abs(k - c) <= radius && srcSet.has(k) && imgs[k].some(todo)); };
+      /* ближние (c−1…c+1), когда читалка уже рядом: в свободное время без ожидания остановки прокрутки (листание и есть прокрутка); дальние (c±2) и всё до подхода к читалке («подготовка») — через диспетчер: уступают прокрутке и работе героя */
+      function kick() {
+        if (st.near && hasWork(1)) {
+          if (st.nearT) return; st.nearT = 1;
+          PF.idle(() => { st.nearT = 0; if (dead) return; const more = step(1); if (more && st.dec < cap()) kick(); else if (!more && hasWork(2)) farTask(); }, 300);          // упёрлись в cap — кадр разворачивания закончится (fin) и вызовет kick сам
+        } else if (hasWork(st.near ? 2 : 1)) farTask();
+      }
+      function farTask() {
+        if (st.far && st.far.pending) return;
+        st.far = PF.task(() => { if (dead) return false; return step(st.near ? 2 : 1) && st.dec < cap(); }, {id: 'mag-dec', prio: 4, step: true, needs: () => hasWork(st.near ? 2 : 1) && st.dec < cap()});
+      }
+      /* листы дальше ±3 получают src по одному за свободный промежуток (приоритет 5) */
+      function stage() {
+        if (st.stage && st.stage.pending) return;
+        st.stage = PF.task(() => { if (dead) return false; const c = cur(); for (const k of order(c)) if (!srcSet.has(k)) { setSrc(k); return true; } return false; }, {id: 'mag-src', prio: 5, step: true, needs: () => srcSet.size < N});
+      }
+      function plan(moved) {                                                             // читаемый разворот поменялся (moved) или читалка приблизилась: пересчитать. Подход к читалке — c−1…c+1, внутри читалки (листают) — до ±2
+        if (!st.near && !st.primed) return;
+        const c = cur(), R = st.near && moved ? 2 : 1;
+        for (const k of order(c)) if (Math.abs(k - c) <= R) setSrc(k);
+        if (st.near && !pm()) stage();
+        kick();
+      }
+      return {
+        st,
+        prime() { if (st.primed || st.near || flat() || pflat()) return; st.primed = true; plan(); },                    // пользователь прошёл часть пути героя: первые листы — фоном
+        near() {                                                                                                  // читалка рядом (IntersectionObserver)
+          if (st.near) return; st.near = true;
+          if (flat() || pflat()) { for (let k = 0; k < N; k++) setSrc(k); return; }                              // лента страниц: обычная лента, картинки нужны все сразу, как раньше
+          plan();
+        },
+        plan,
+        leafNow(k) { if (pm() && k >= 0 && k < N) { setSrc(k); kick(); } },                                      // телефон: лист рядом с читаемым (nearLeaves)
+        forget(k, im) { srcSet.delete(k); if (im) decoded.delete(im); },                                          // holdImgs снял src: при возврате лист получит его и раскодируется заново
+        all() { for (let k = 0; k < N; k++) setSrc(k); },
+        stat: () => ({src: srcSet.size, leaves: N, decoded: st.decTotal, inDec: st.dec, imgs: imgs.reduce((a, l) => a + l.length, 0), srcImgs: imgs.reduce((a, l) => a + l.filter(i => i.getAttribute('src')).length, 0), primed: st.primed, near: st.near})
+      };
+    })();
+    /* читалка приблизилась (до неё ≈ 0,4 экрана): картинки журнала по близости (J.near); без IntersectionObserver — сразу */
+    (function () {
+      let io = null;
+      if ('IntersectionObserver' in window) { io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); io = null; J.near(); } }, {rootMargin: '40% 0px'}); io.observe(reader); off.push(() => { if (io) io.disconnect(); }); } else J.near();
+    })();
+    function warmLeaf(k) { J.leafNow(k); }                                                                      // телефон: ближайшие листы — единый механизм картинок журнала (J, ниже)
     function nearLeaves(k0) {
       if (k0 === nearK) return; nearK = k0;
       const was = chat && nearK0 > -9 ? chatLeaf < nearK0 - 2 || chatLeaf > nearK0 + 2 : false;
@@ -118,7 +197,7 @@
       if (ns !== s || !book.hasAttribute('data-s')) setS(ns);
     }
     function setS(ns) {
-      s = ns;
+      s = ns; J.plan(true);                                                            // читаемый разворот сменился: картинки журнала пересчитываются вокруг него
       leaves.forEach((l, k) => { inertOf($('.front', l), !(k === s)); inertOf($('.back', l), !(k === s - 1)); l.classList.toggle('is-cur', k === s); l.classList.toggle('is-prev', k === s - 1); });         // справа читается лицевая сторона листа s, слева — оборот листа s−1
       book.setAttribute('data-s', String(s));
       if (!pm()) {
@@ -309,21 +388,69 @@
         dbg.textContent = 'пролёт: ' + (f ? (st && st.gl !== undefined ? 'движок есть' : 'мёртв') : 'нет экземпляра') + (reader.getAttribute('data-fly-why') ? ' — причина: ' + reader.getAttribute('data-fly-why') : '') + '\n' + (st && st.N ? 'ключей ' + st.loaded + '/' + st.N + ', в видеопамяти ' + st.resident + ', gl=' + st.gl + ', нарисован=' + !!st.firstDrawn + ', p=' + st.p.toFixed(3) + ', баночка=' + !!(st.jar && st.jar.shown) : '') + '\n' + 'warm=' + !!A.flyWarm + ' ready=' + reader.classList.contains('ready') + ' live=' + reader.classList.contains('is-live') + ' t=' + readerT().toFixed(3) + '\n' + 'герой: ' + (h && h.N ? h.loaded + '/' + h.N : '—') + ' | окно ' + innerWidth + '×' + innerHeight + ' dpr ' + devicePixelRatio; }, 300);
     }
 
-    /* ключи пролёта грузим заранее и не ждём героя: пролёт нужен сразу, как только страница доехала до читалки (если ключей ещё нет, остаётся запасной «наезд» на постер — это худший случай, а не норма).
-       Старт — через 3 с после загрузки страницы (после вступления заставки: компиляция шейдеров второй сцены не должна рвать её анимацию), но раньше, если страницу уже прокручивают к концу героя */
+    /* ---------- подготовка пролёта: данные → графика (PERFORMANCE-V2, этап 1) ----------
+       Раньше второй WebGL-движок (пролёт к журналу) запускался таймером: setTimeout(warmFly, 3000) — через 3 с после открытия страницы, то есть посреди вступления и догрузки героя (на слабом компьютере: контекст, 16 шейдеров и
+       разворачивание ключей в тот момент, когда проявляется баночка); на телефоне — через 9 с покоя. Теперь таймера нет. Подготовка идёт двумя ступенями и по положению пользователя:
+         ступень A, «данные» (движок: preload — только fetch → Blob, без контекста WebGL и шейдеров): в простое после вступления, когда основная сцена нарисована и догрузила кадры (диспетчер, приоритет 3, лёгкая задача), либо с положения dataAt;
+         ступень B, «графика» (движок: activate — контекст, шейдеры, окно ключей): в свободное время с положения glSoft (диспетчер: не во вступление, не пока герой разворачивает кадры, не во время прокрутки), а НЕ позже срочных условий:
+           • положение ≥ glForce (как раньше: 40 % пути героя до журнала, телефон 45 %);
+           • скорость: при текущей скорости до начала читалки ≤ eta мс (быстро листают — ждать простоя нельзя);
+           • пользователь уже в читалке (t > 0), переход по ссылке / оглавлению / кнопкам (glide, jump → к журналу).
+         Срочные условия обходят диспетчер (вызывают движок напрямую): подготовка не должна ждать простоя, если пользователь уже подъезжает — он не доедет до журнала раньше, чем начнётся подготовка (а у данных к этому времени уже есть фора).
+       dataAt, glSoft, glForce, prime (начало подготовки картинок журнала) — доли пути «верх страницы → начало читалки»; eta — мс. Числа стартовые, для испытаний. */
+    const PREPS = {pc: {dataAt: .06, glSoft: .22, glForce: .40, prime: .20, eta: 3200}, phone: {dataAt: .10, glSoft: .32, glForce: .45, prime: .30, eta: 3200}};
+    const PREP = () => pm() ? PREPS.phone : PREPS.pc;
+    const hp = () => fbox && fbox.top > 0 ? window.pageYOffset / fbox.top : 0;                     // положение пользователя: доля пути до начала читалки
+    const flyEng = () => { const f = A.jar && A.jar.fly; return f && f.preload && f.activate && f.gates ? f : null; };
+    const fp = {data: false, gl: false, log: []};
+    { const f0 = flyEng(), g = f0 && f0.gates(); fp.data = !!(g && g.data); fp.gl = !!(g && g.gl); A.flyWarm = fp.gl; }          // повторная инициализация страницы (после заставки, возврат): что уже запрошено у движка — известно по нему самому
+    const logPrep = (stage, why) => { const e = {stage, why, t: Math.round(performance.now()), y: Math.round(window.pageYOffset), hp: +hp().toFixed(3)}; fp.log.push(e); A.bc && A.bc('fly', stage + ': ' + why); };
+    function flyData(why, urgent) { const f = flyEng(); if (!f || dead || !FLd) return !!fp.data; if (fp.data) { if (urgent) f.preload(true); return true; } fp.data = true; f.preload(!!urgent); logPrep('данные', why); return true; }          // urgent — по положению пользователя: основная сцена уступает сеть
+    function flyGl(why) {
+      const f = flyEng(); if (!f || dead || fp.gl || !FLd) return !!fp.gl;
+      flyData(why, true); fp.gl = true; A.flyWarm = true; ensureClean(); f.activate(); logPrep('графика', why);
+      if (!pm()) A.flyNear = true;                                  // компьютер: уменьшенные копии кадров пролёта (они малы) разворачиваются сразу после включения, а не когда пролёт уже начался — иначе при первой быстрой прокрутке герой→журнал полных ключей рядом нет, копий тоже нет, и кадры идут рывками
+      return true;
+    }
     let warmN = 0;
-    function warmFly() {
+    function prepareFly(force, why) {                                // срочно: данные и графика сейчас; движка ещё нет (страница только собралась) — ждём его появления
       if (!FLd || dead) return;
-      if (A.flyWarm) { ensureClean(); return; }
-      const f = A.jar && A.jar.fly;
-      if (!f) { if (warmN++ < 60) setTimeout(warmFly, 300); return; }
-      A.flyWarm = true; ensureClean(); f.warm();
-      if (!pm()) A.flyNear = true;                                  // компьютер: уменьшенные копии кадров пролёта (они малы) разворачиваются сразу после прогрева, а не когда пролёт уже начался — иначе при первой быстрой прокрутке герой→журнал полных ключей рядом нет, копий тоже нет, и кадры идут рывками
+      if (!flyEng()) { if (A.jar && A.jar.fly) return; if (warmN++ < 80) setTimeout(() => prepareFly(force, why), 250); return; }          // у мёртвого движка (нет WebGL и т. п.) подготовки нет
+      flyGl(why || 'срочно');
+    }
+    const spd = {y: window.pageYOffset, t: performance.now(), v: 0, dir: 0};
+    function eta(y) {                                                 // сколько мс до начала читалки при текущей скорости прокрутки вниз (Infinity — стоим или идём вверх)
+      const n = performance.now(), dt = n - spd.t;
+      if (dt >= 8) { const v = Math.abs(y - spd.y) / dt * 1000; spd.v = dt > 400 ? v : spd.v * .6 + v * .4; if (y !== spd.y) spd.dir = y > spd.y ? 1 : -1; spd.y = y; spd.t = n; }
+      return spd.dir > 0 && spd.v > 30 && fbox ? Math.max(0, fbox.top - y) / spd.v * 1000 : Infinity;
+    }
+    navHook = y => { if (!FLd || fp.gl || dead || pflat() || flat()) return; const top = (fbox || rbx()).top; if (y >= top * PREP().glSoft) prepareFly(true, 'переход к положению ' + Math.round(y / Math.max(1, top) * 100) + ' % пути'); };
+    let softKick = false;
+    function flyPrep(t) {                                             // из readerUpdate (каждый кадр прокрутки): только сравнения, без вёрстки
+      if (!FLd || dead || pflat() || flat()) return;
+      const P = PREP(), h = hp(), e = eta(window.pageYOffset);
+      if (!fp.gl) {
+        if (t > 0) prepareFly(true, 'пользователь в читалке');
+        else if (h >= P.glForce) prepareFly(true, 'положение ' + Math.round(h * 100) + ' % пути');
+        else if (h >= P.dataAt && e < P.eta) prepareFly(true, 'скорость: до читалки ' + Math.round(e) + ' мс');
+        else {
+          if (h >= P.dataAt && !(fp.data && fp.dataUrgent)) { if (flyEng()) { flyData('положение ' + Math.round(h * 100) + ' % пути', true); fp.dataUrgent = true; } }
+          if (fp.data && h >= P.glSoft && !softKick) { softKick = true; PF.kick(); }          // дошли до порога мягкой подготовки: диспетчер проверит условия сразу, а не по таймеру
+        }
+      } else if (!cleanEl) ensureClean();
+      if (!J.st.primed && !J.st.near && h >= P.prime) J.prime();
+    }
+    /* мягкие задачи диспетчера (в простое, без срочности): регистрируются один раз при инициализации страницы */
+    function prepInit() {
+      if (!FLd || flat() || pflat()) return;
+      let miss = 0; const gone = id => { if (A.jar && A.jar.fly && !flyEng()) { PF.cancel(id); return true; } if (++miss > 60) { PF.cancel(id); return true; } return false; };          // движок мёртв (нет WebGL) или так и не появился — задача снимается, а не ждёт вечно
+      PF.task(() => { flyData('простой после вступления'); return false; }, {id: 'fly-data', prio: 3, light: true, needs: () => { if (fp.data || dead) return false; if (gone('fly-data')) return false; const cn = navigator.connection; return !!flyEng() && !(cn && cn.saveData); }});          // основная сцена ещё качает кадры — данные идут в половину параллелизма (jar.js → lanesNow)
+      PF.task(() => { flyGl('простой, положение ' + Math.round(hp() * 100) + ' % пути'); return false; }, {id: 'fly-gl', prio: 3, needs: () => { if (fp.gl || dead) return false; if (gone('fly-gl')) return false; return !!flyEng() && fp.data && hp() >= PREP().glSoft; }});
     }
 
     const lv = {live: null, gone: null, hf: '', hy: ''};
     function setLive(live, hf) {                                               // герой и журнал — одна сцена (css/house.css, 3б): читалка встаёт на тот же экран под героем, холсты героя гаснут
-      if (lv.live !== live) { if (lv.live && !live) A.sphereHold = true; lv.live = live; reader.classList.toggle('is-live', live); story.classList.toggle('rd-live', live); document.body.classList.toggle('house-reading', live); }          // пока журнал в сцене, верхней панели нет (и при прокрутке вверх она не выезжает)
+      if (lv.live !== live) { if (lv.live && !live) A.sphereHold = true; lv.live = live; if (A.perf) A.perf.set('heroOff', !!live); reader.classList.toggle('is-live', live); story.classList.toggle('rd-live', live); document.body.classList.toggle('house-reading', live); }          // пока журнал в сцене, верхней панели нет (и при прокрутке вверх она не выезжает)
       const hfs = hf.toFixed(3), gone = live && hf >= .985, hys = (live ? Math.max(0, Math.min(window.innerHeight * 1.2, window.pageYOffset - rbx().top - heroTail())) : 0).toFixed(1) + 'px';
       if (lv.hf !== hfs) { lv.hf = hfs; story.style.setProperty('--hf', hfs); }
       if (lv.gone !== gone) {
@@ -360,7 +487,7 @@
       if (!fbox || Math.abs(rb0.top - fbox.top) > 2) measureFly();
       const lin = flyLin(t), fu = pflat() ? ease(clamp(t / .5, 0, 1)) : lin;                  // запасная лента телефона: журнал встаёт без пролёта, как раньше
       const ra = pflat() ? clamp((fu - .86) / .14, 0, 1) : clamp((lin - RD.fade[0]) / (RD.fade[1] - RD.fade[0]), 0, 1);
-      if (!A.flyWarm && (t > 0 || window.pageYOffset > fbox.top * (pm() ? .45 : .4))) warmFly(); else if (A.flyWarm && !cleanEl) ensureClean();                  // подъезжаем к концу героя — пролёт начинает грузиться (телефон: с 45 % героя, а не сразу после загрузки: второй движок и его шейдеры не должны мешать появлению героя и первой прокрутке)
+      flyPrep(t);                  // подготовка пролёта по положению и скорости (ступени «данные» / «графика», см. выше); таймера нет
       if (pm()) {                                                                              // телефон: полный набор ключей пролёта — только на подъезде к концу героя; вернулись выше — лишние ключи отдаём герою (A.flyNear читает js/jar.js)
         const near = t > 0 || window.pageYOffset > fbox.top * (A.flyNear ? .6 : .8);
         if (near !== !!A.flyNear) { A.flyNear = near; if (!near && A.flyWarm) { const f = A.jar && A.jar.fly; if (f && f.shrink) f.shrink(12); } }
@@ -391,6 +518,7 @@
       if (!flat() && !phone() && reader.classList.contains('is-live') && readerT() >= RD.from - .002) { const b = readerBox(); jump(b.top + b.total * (RD.from + (clamp(v, 1, N - 1) - 1) / (N - 2) * RD.span)); }
     }
     function glide(y, g, o) {
+      if (navHook) navHook(y);                                                                    // цель за порогом подготовки (ссылка на комнату, «Откройте журнал»): пролёт готовим сразу, не дожидаясь положения
       if ((holdP !== null || holdQ !== null) && !(o && o.home)) releaseHold();                    // другой ход (Далее/Назад, оглавление) — журнал снова идёт за прокруткой
       const mx = Math.max(0, document.documentElement.scrollHeight - window.innerHeight); y = Math.round(clamp(y, 0, mx));
       const y0 = window.pageYOffset, dist = y - y0; if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; } navStop();
@@ -590,12 +718,10 @@
     }
     on(window, 'popstate', () => applyHash(false));
     if (location.hash) { const run = () => setTimeout(() => applyHash(true), 350); if (document.readyState === 'complete') run(); else on(window, 'load', run, {once: true}); }
-    /* фото страниц журнала лениво не ждём: к моменту первого поворота они загружены и разобраны (иначе лист при быстром листании «моргает» пустой страницей) */
-    const warm = () => pm() ? undefined : $$('img', mag).forEach(im => { try { im.loading = 'eager'; if (im.decode) im.decode().catch(() => {}); } catch (e) {} });
-    if ('requestIdleCallback' in window) setTimeout(() => requestIdleCallback(warm, {timeout: 4000}), 2500); else setTimeout(warm, 3500);
+    /* картинки журнала (src по близости, раскодирование ближайших листов) — единый механизм J (выше); прежний «прогрев» всех картинок по таймеру (warm через 2,5 с) убран */
     mag.removeAttribute('hidden');
     if (pflat() || flat()) { setS(0); setP(0); } else if (pm()) applyQ(1); else setP(1);
-    readerUpdate(); setTimeout(warmFly, pm() ? 9000 : 3000);                  // телефон: если страницу не листают — прогрев через 9 с покоя; иначе — на 45 % героя (readerUpdate)
+    readerUpdate(); prepInit();                  // мягкие задачи подготовки (диспетчер): данные — в простое после вступления, графика — в свободное время с положения glSoft; срочное — из readerUpdate
     on(window, 'load', () => { bbox = null; measureFly(); }, {once: true});
 
     /* маскот Стеллы на страницах журнала: тот самый, что на кнопке чата и в окне диалога (js/assistant.js → Astreya.pearl; градиенты — #pe-defs, анимация моргания — css/extras.css) */
@@ -704,19 +830,7 @@
       if (pm() && (pg.closest('.face.front') ? 0 : 1) !== (Math.round(Q) % 2)) return;          // телефон: переписка играет, когда её страница (правая — чётная остановка, левая — нечётная) в окне
       if (pg.closest('.leaf.is-cur') || pg.closest('.leaf.is-prev')) chat.play();
     }
-    /* картинки страниц журнала раскодируются заранее, по две за такт простоя: иначе первый поворот листа с фото и нишами брендов ждал загрузки и декодирования прямо в кадре анимации (подвисание в момент листания) */
-    let warmedImgs = false;
-    function warmPages() {
-      if (warmedImgs || pm()) return; warmedImgs = true;
-      const imgs = $$('img', mag); let i = 0;
-      const step = () => {
-        for (let n = 0; n < 2 && i < imgs.length; n++) { const im = imgs[i++]; try { im.loading = 'eager'; if (im.decode) im.decode().catch(() => {}); } catch (e) { /* — */ } }
-        if (i < imgs.length) { if (window.requestIdleCallback) window.requestIdleCallback(step, {timeout: 400}); else setTimeout(step, 80); }
-      };
-      step();
-    }
-    setTimeout(warmPages, 5000);
-    A.house = {busy: () => !!glideRaf, home: () => home('api'), homeEase: HOME_EASE, homeMs: HOME_MS, go: id => go(id, {via: 'api'}), hall: () => hall({via: 'api'}), openMagazine: v => { if (flat() || pflat()) { jump(readerBox().top); render(v === undefined ? 1 : v, {instant: true}); } else toState(v === undefined ? 1 : stopOfSpread(v)); }, state: () => ({room: current, magazine: true, page: s, rooms: ids, reader: true}), readerState: () => { const f = A.jar && A.jar.fly, st = f && f.state ? f.state() : null; return {t: readerT(), s, p, q: Q, stop: pm() ? Math.round(Q) : s, pm: pm(), fly: {on: !!FLd, n: st ? st.N : 0, loaded: st ? st.loaded : 0, drawn: !!(st && st.firstDrawn), p: st ? st.p : 0, jarOk: st ? st.jarOk : null, size: st ? st.size : null, sprites: st ? st.jar : null}}; }};
+    A.house = {busy: () => !!glideRaf, home: () => home('api'), homeEase: HOME_EASE, homeMs: HOME_MS, go: id => go(id, {via: 'api'}), hall: () => hall({via: 'api'}), openMagazine: v => { if (flat() || pflat()) { jump(readerBox().top); render(v === undefined ? 1 : v, {instant: true}); } else toState(v === undefined ? 1 : stopOfSpread(v)); }, state: () => ({room: current, magazine: true, page: s, rooms: ids, reader: true}), readerState: () => { const f = A.jar && A.jar.fly, st = f && f.state ? f.state() : null; return {prep: {data: fp.data, gl: fp.gl, log: fp.log.slice(), hp: +hp().toFixed(3)}, mag: J.stat(), t: readerT(), s, p, q: Q, stop: pm() ? Math.round(Q) : s, pm: pm(), fly: {on: !!FLd, n: st ? st.N : 0, loaded: st ? st.loaded : 0, drawn: !!(st && st.firstDrawn), p: st ? st.p : 0, jarOk: st ? st.jarOk : null, size: st ? st.size : null, sprites: st ? st.jar : null}}; }};
   }
 
   init();

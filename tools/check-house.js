@@ -432,13 +432,13 @@ const t = (cond, name, info) => { if (cond) ok++; else bad.push(name + (info !==
     t(pin[0].st === 0 && pin[1].st === 0 && pin[0].hy === 0 && pin[1].hy === 0 && pin[0].hf > 0 && pin[1].hf > pin[0].hf && pin[2].st < -50, 'телефон: пока герой гаснет над пролётом, его сцена закреплена (смещения холстов нет), после затухания уезжает', pin);
     const jc = await p.evaluate(() => { const c = document.querySelector('.hr-fly .ar-jar-cv'); return {w: c.width, h: c.height}; });
     t(jc.w * jc.h <= 16, 'телефон: холст баночки пролёта крошечный (баночка запечена в кадры; раньше 6,2 млн пикселей собирались композитором каждый кадр)', jc);
-    /* память: когда журнал открыт, герой и пролёт отдают видеопамять; вернулись к герою — герой снова разворачивается */
+    /* память: когда журнал открыт, герой и пролёт отдают видеопамять; вернулись к герою — герой снова разворачивается. Копий героя: 60 в режиме «мощное устройство» (дискретная видеокарта / ?tier=high), иначе через одну (≈ 31): телефон с мобильной графикой «мощным» не бывает (PERFORMANCE-V2, этап 3) */
     const lowsBefore = await p.evaluate(() => window.Astreya.jar.arch.state().lows);
     await p.evaluate(() => window.Astreya.house.openMagazine(9)); await settle(p); await p.waitForTimeout(2500);
     const tm = await p.evaluate(() => { const h = window.Astreya.jar.arch.state(), f = window.Astreya.jar.fly.state(); return {h: [h.trimmed, h.resident, h.lows, h.residentJar, h.lowSprites], f: [f.trimmed, f.resident, f.lows]}; });
     t(tm.h[0] && tm.h[1] === 0 && tm.h[3] === 0 && tm.h[2] <= Math.min(lowsBefore, 24) && tm.h[4] <= 24 && (lowsBefore === 0 || tm.h[2] >= 1) && tm.f[0] && tm.f[1] <= 1 && tm.f[2] <= 3, 'телефон: на 9-м развороте герой выгрузил полные кадры и спрайты, оставил лишь крошечные копии (каждый 3-й кадр и три последних — на быстрый возврат к герою), пролёт оставил последний кадр и три копии', {lowsBefore, tm});
     await p.evaluate(() => window.Astreya.house.hall());
-    const back = await p.waitForFunction(() => { const a = window.Astreya.jar.arch; return a.ready() && !a.state().trimmed && a.state().lows >= 50; }, null, {timeout: 40000}).then(() => true).catch(() => false);
+    const back = await p.waitForFunction(() => { const a = window.Astreya.jar.arch, d = window.Astreya.device; return a.ready() && !a.state().trimmed && a.state().lows >= (d && d.rich ? 50 : 28); }, null, {timeout: 40000}).then(() => true).catch(() => false);
     t(back, 'телефон: вернулись к герою — кадры героя снова развёрнуты, он готов рисовать');
     /* свайп страниц: влево — дальше, вправо — назад (вертикальная прокрутка остаётся прокруткой) */
     await p.evaluate(() => window.Astreya.house.openMagazine(1)); await settle(p); await p.waitForTimeout(700);
