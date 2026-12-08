@@ -18,14 +18,15 @@ const {start} = require('../jar-bench/h2-server.js');
 const ROOT = path.join(__dirname, '..', '..');
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const O = {label: arg('label', 'run'), q: arg('q', 'diag=1'), cpu: +arg('cpu', 1), net: arg('net', 'none'), idle: +arg('idle', 14), journey: arg('journey', '0') === '1', warm: arg('warm', '0') === '1',
-  w: +arg('w', 1280), h: +arg('h', 720), scroll: +arg('scroll', 1200), flags: arg('flags', ''), port: +arg('port', 8151), out: arg('out', ''), page: arg('page', 'index.html'), mem: +arg('mem', 0), cores: +arg('cores', 0), gpu: arg('gpu', ''), grid: +arg('grid', 0), root: arg('root', '')};
+  w: +arg('w', 1280), h: +arg('h', 720), scroll: +arg('scroll', 1200), flags: arg('flags', ''), port: +arg('port', 8151), out: arg('out', ''), page: arg('page', 'index.html'), mem: +arg('mem', 0), cores: +arg('cores', 0), gpu: arg('gpu', ''), grid: +arg('grid', 0), root: arg('root', ''), device: arg('device', ''), safari: arg('safari', '0') === '1'};
 
 /* Инструментарий страницы (ставится до скриптов сайта; одинаков для «до» и «после»): контексты WebGL по ролям, текстуры, ImageBitmap, Blob, кадры, долгие задачи, куча */
 const INIT = `(() => {
   const P = window.__pf = {ev: [], ctx: [], tex: {}, bmp: {made: 0, closed: 0, peak: 0, byRole: {}}, blob: {hero: {n: 0, b: 0}, fly: {n: 0, b: 0}}, fr: [], lt: [], heap: [], prog: {}, glms: {}, glcalls: []};
   const now = () => performance.now(), mark = (n, d) => P.ev.push([Math.round(now()), n, d === undefined ? '' : d]); window.__mark = mark;
-  const O = ${JSON.stringify({mem: O.mem, cores: O.cores, gpu: O.gpu, flags: O.flags, grid: O.grid})};
+  const O = ${JSON.stringify({mem: O.mem, cores: O.cores, gpu: O.gpu, flags: O.flags, grid: O.grid, safari: O.safari})};
   if (O.grid) window.__ASTREYA_GL_GRID = O.grid;
+  if (O.safari) { /* признаки Safari/iOS: нет deviceMemory, видеокарта «Apple GPU», нет requestIdleCallback */ try { Object.defineProperty(navigator, 'deviceMemory', {get: () => undefined}); Object.defineProperty(navigator, 'platform', {get: () => 'iPhone'}); } catch (e) {} window.requestIdleCallback = undefined; window.cancelIdleCallback = undefined; if (!O.gpu) O.gpu = 'Apple GPU'; if (!O.cores) O.cores = 6; }
   if (O.mem) try { Object.defineProperty(navigator, 'deviceMemory', {get: () => O.mem}); } catch (e) {}
   if (O.cores) try { Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => O.cores}); } catch (e) {}
   const roles = new WeakMap(), texB = new WeakMap(), bound = new WeakMap();
@@ -80,7 +81,8 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
 (async () => {
   const srv = await start(O.root || ROOT, O.port);
   const b = await pw.chromium.launch({args: [...srv.args, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--disable-background-timer-throttling', '--disable-renderer-backgrounding']});
-  const ctx = await b.newContext({viewport: {width: O.w, height: O.h}, locale: 'ru-RU', ignoreHTTPSErrors: true});
+  const dsc = O.device ? Object.assign({}, pw.devices[O.device]) : null; if (dsc) delete dsc.defaultBrowserType;          // iPhone-дескриптор Playwright (UA, экран, DPR 3, касания) — эмуляция в Chromium
+  const ctx = await b.newContext(dsc ? Object.assign(dsc, {locale: 'ru-RU', ignoreHTTPSErrors: true}) : {viewport: {width: O.w, height: O.h}, locale: 'ru-RU', ignoreHTTPSErrors: true});
   const R = {label: O.label, opts: O, note: 'ЭМУЛЯЦИЯ: headless Chromium, программный GL (SwiftShader), ЦП замедлен в ' + O.cpu + '×, сеть: ' + O.net + '. Не слабое железо.'};
   const url = srv.url + '/' + O.page + (O.q ? '?' + O.q : '');
   const open = async (tag) => {
@@ -120,6 +122,7 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   const tIdleEnd = await p.evaluate(() => performance.now());
   R.afterIdle = await dump(p, {intro: [0, t0], idle: [t0, tIdleEnd]});
   R.afterIdle.state = await jarState(p);
+  R.afterIdle.canvasPx = await p.evaluate(() => { const c = (s) => { const e = document.querySelector(s); return e ? e.width * e.height : 0; }; const d = window.Astreya.device; return {hero: c('#arch-story .js-cv'), fly: c('#house-reader .js-cv'), dpr: window.devicePixelRatio, cls: d && d.pclass, ios: d && d.ios, tier: window.Astreya.tier}; });
   { const lt = R.afterIdle.longtasks.list, a0 = R.tHeroFirstDrawMs, b0 = a0 + O.idle * 1000, w = lt.filter(x => x[0] >= a0 - 200 && x[0] < b0);
     R.idleLT = {fromMs: a0, toMs: b0, n: w.length, totalMs: w.reduce((s, x) => s + x[1], 0), maxMs: w.reduce((m, x) => Math.max(m, x[1]), 0), over200: w.filter(x => x[1] > 200).length, over1000: w.filter(x => x[1] > 1000).length};
     const fl = R.afterIdle.ctx.find(c => c[1] === 'fly'); R.flyCtxAfterFirstDrawMs = fl ? fl[0] - a0 : null;
@@ -177,6 +180,7 @@ const rss = () => { try { return Math.round(+cp.execSync("ps -eo rss=,args= | gr
   console.log('  контексты WebGL (мс, роль):', ai.ctx.map(c => c[0] + ' ' + c[1]).join(' | '), '| программ:', JSON.stringify(ai.prog));
   console.log('  долгие задачи (≥50 мс) за ' + O.idle + ' с покоя после первого кадра героя:', JSON.stringify(R.idleLT), '| второй движок создан через', R.flyCtxAfterFirstDrawMs, 'мс после первого кадра героя (null — не создавался)');
   console.log('  мс главного потока в тяжёлых вызовах GL за окно покоя (по ролям):', JSON.stringify(R.idleGLms), '| всего за запуск:', JSON.stringify(Object.fromEntries(Object.entries(R.afterIdle.glms).map(([k, v]) => [k, Math.round(v.total)]))));
+  console.log('  холст героя/пролёта (пикселей):', JSON.stringify(R.afterIdle.canvasPx));
   console.log('  события:', ai.events.filter(e => /bench|fly|warm|gate|tier/.test(e[1])).slice(0, 12).map(e => e.join(':')).join(' | '));
   console.log('  вступление 0–' + Math.round(t0) + ' мс: ', JSON.stringify(ai.frames.intro), '\n  покой: ', JSON.stringify(ai.frames.idle));
   console.log('  запросы кадров:', JSON.stringify(ai.reqs), '| Blob:', JSON.stringify(ai.blob), '| ImageBitmap:', JSON.stringify(ai.bmp), '\n  текстуры:', JSON.stringify(ai.tex), '| куча МБ (пик/конец):', ai.heapMB, ai.heapEndMB, '| RSS браузера МБ:', ai.rssMB);

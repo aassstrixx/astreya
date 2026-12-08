@@ -259,12 +259,12 @@
          mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 3, upq: 3, res: 0.9, edge: 0, govSlow: 16},
          low:  {lanes: 4, decoders: 1, lowDec: 1, preload: 2, upq: 2, res: 0.82, edge: 1, govSlow: 12}},
     /* ТЕЛЕФОНЫ И ПЛАНШЕТЫ (портретный набор кадров). Класс — DEV.pclass (deviceProfile → phoneClass): от памяти и надёжности, не от скорости (iOS убивает вкладку по памяти; у iPhone память неизвестна → по умолчанию mid).
-       Раньше для всех телефонов: 8 запросов, 2 разворачивания, холст ≤ 1,0 млн пикселей, окно героя ±3 и пролёта ±8. Теперь:
+       Раньше для всех телефонов: 8 запросов, 2 разворачивания, холст ≤ 1,0 млн пикселей, окно героя ±3 и пролёта ±8. Теперь (запросы режем слабо: сжатые файлы — всего ≈ 18 МБ Blob и память не едят, а узкие «полосы» в замере задерживали данные пролёта; память держат окна, копии, разворачивания, очередь заливки и бюджет холста):
        heroWin / flyWin — окно полных ключей героя / пролёта в видеопамяти (по обе стороны от положения); px — бюджет пикселей холста (итог при любом DPR: на DPR 3 канвас = px, а не экран × 9);
        stride — уменьшенные копии героя через столько ключей (3 — реже: меньше видеопамяти). Регулятор нагрузки на телефоне выключен (GOV_PHONE), поэтому снижение разрешения — статическое, по классу (px), без скачков в движении; после сбоя вкладки (A.lite) значения ещё ниже. */
-    ph: {high: {lanes: 6, decoders: 2, lowDec: 1, preload: 3, upq: 2, heroWin: 3, flyWin: 8, px: 1.0e6, stride: 2, res: 1, edge: 0, govSlow: 12},
-         mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 2, upq: 2, heroWin: 3, flyWin: 6, px: 0.9e6, stride: 2, res: 1, edge: 0, govSlow: 12},
-         low:  {lanes: 3, decoders: 1, lowDec: 1, preload: 2, upq: 1, heroWin: 2, flyWin: 4, px: 0.75e6, stride: 3, res: 1, edge: 0, govSlow: 12}},
+    ph: {high: {lanes: 8, decoders: 2, lowDec: 1, preload: 4, upq: 2, heroWin: 3, flyWin: 8, px: 1.0e6, stride: 2, res: 1, edge: 0, govSlow: 12},
+         mid:  {lanes: 6, decoders: 2, lowDec: 1, preload: 4, upq: 2, heroWin: 3, flyWin: 6, px: 0.9e6, stride: 2, res: 1, edge: 0, govSlow: 12},
+         low:  {lanes: 4, decoders: 1, lowDec: 1, preload: 3, upq: 1, heroWin: 2, flyWin: 4, px: 0.75e6, stride: 3, res: 1, edge: 0, govSlow: 12}},
     grow: {start: 3, step: 4, everyMs: 220}                                                                // пролёт после активации: окно ключей в видеопамяти растёт от ±3 шагами по 4 (раз в 220 мс простоя), а не заливается разом
   };
   (function () { const m = /[?&]perf=([\w:.,]+)/.exec(location.search); if (!m) return; const o = {}; m[1].split(',').forEach(kv => { const a = kv.split(':'); o[a[0]] = parseFloat(a[1]); });
