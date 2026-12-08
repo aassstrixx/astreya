@@ -188,10 +188,15 @@
     else if (inp.phone) why.push('телефон');          // телефон идёт своим профилем (PHONE / портретный кадр): класс tier ему не нужен, свой класс — pclass (ниже)
     else if (ios) { tier = 'mid'; why.push('iPadOS: память неизвестна — класс mid'); }          // iPad: канвас и окно как у mid, пока не доказано обратное (?tier=high)
     else {
-      const soft = kind === 'software', weakIntel = /intel/i.test(gpu) && /hd graphics|uhd/i.test(gpu), igpu = /intel|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(gpu) && !/rtx|gtx|arc a|radeon (rx|pro)/i.test(gpu);
+      /* КЛАСС ПО ВИДЕОКАРТЕ (третий проход, замеры владельца на физическом слабом ноутбуке: Intel UHD Graphics, 8 потоков, 8 ГБ, экран ≈ 30 Гц). Раньше «встроенная графика при ≥ 6 потоках и ≥ 8 ГБ» считалась high (по более раннему замеру) —
+         на этом ноутбуке в классе high кадры были 20–27 к/с, p95 67–267 мс, а в low — стабильно 29–30 к/с (потолок экрана). Число потоков и ОЗУ не говорят о мощности видеокарты, поэтому:
+           • программный рендер и Intel UHD / HD Graphics (кроме Iris Xe, Arc) — low при любом числе потоков и памяти;
+           • остальная встроенная и мобильная графика (Iris Xe, Arc встроенная, Radeon Graphics, Vega, MX, Mali, Adreno…) — не выше mid;
+           • high — дискретная видеокарта, Apple (Apple Silicon, Safari прячет строку: «Apple GPU») и неизвестная графика (оптимистично: дальше работает измерительная адаптация, она понижает класс по фактическим кадрам). */
+      const soft = kind === 'software', weakIntel = /intel/i.test(gpu) && /hd graphics|uhd/i.test(gpu), apple = /apple/i.test(gpu), igpu = (kind === 'integrated' || kind === 'mobile') && !apple;
       why.push('cores' + cores, 'mem' + (mem || '?'), gpu.slice(0, 40) || 'gpu?');
-      if (soft || (weakIntel && cores <= 4)) tier = 'low';          // Intel HD/UHD с 8 потоками остаётся mid: класс low на ноутбуке владельца (UHD, 8 ядер) дал заметно худшую картинку прокрутки (холст ≤ 1,1 млн, кромки в 7 шагов с самого начала, окно ±3) — кадры рвались сильнее, чем в mid
-      else if (cores <= 4 || (mem !== null && mem <= 4) || (igpu && cores < 6)) tier = 'mid';          // встроенная графика с ≥ 6 потоками и ≥ 8 ГБ — high: замер владельца (ноутбук Intel UHD, 8 потоков): на ?tier=mid картинка мылилась и лагала сильнее, чем на ?tier=high (меньший холст, окно ±4, заливка раз в 50 мс, «взмах» по копиям); регулятор нагрузки подстрахует и в high
+      if (soft || weakIntel) tier = 'low';
+      else if (cores <= 4 || (mem !== null && mem <= 4) || igpu) tier = 'mid';
     }
     /* допустимая нагрузка на видеопамять, МБ: дискретная видеокарта при ≥ 8 ГБ ОЗУ и ≥ 6 потоках — 1100; без этих условий — 500; встроенная — 380 (260 при малой/неизвестной памяти); мобильная, программная и неизвестная — 260 */
     let vramMB = kind === 'discrete' ? (mem !== null && mem >= 8 && cores >= 6 ? 1100 : 500) : kind === 'integrated' ? (mem !== null && mem >= 8 ? 380 : 260) : 260;
@@ -210,38 +215,46 @@
     catch (e) { return {tier: 'high', forced: false, cpu: 'mid', cores: 4, gpuKind: 'unknown', gpu: '', mem: null, vramMB: 260, rich: false, ios: false, phone: false, pclass: 'mid', pwhy: 'ошибка определения', why: ['ошибка определения']}; }
   })();
   const TIER = DEV.tier, TIER_WHY = DEV.why;
-  A.tier = TIER; A.device = DEV; if (A.bc) A.bc('tier', TIER + ' ' + TIER_WHY.join(' ') + ' | ' + DEV.gpuKind + ' vram' + DEV.vramMB + (DEV.rich ? ' ALLRES' : ' окно') + (DEV.phone || DEV.ios ? ' | ' + (DEV.ios ? 'iOS ' : '') + 'телефон/планшет: класс ' + DEV.pclass + ' (' + DEV.pwhy + ')' : ''));
+  A.tier = TIER; A.device = DEV;
+  /* запись журнала обрезается до 48 знаков: сначала то, что применено (класс, тип видеокарты, бюджет видеопамяти, режим), потом причины и видеокарта отдельными строками */
+  if (A.bc) { A.bc('tier', TIER + (DEV.forced ? ' (?tier)' : '') + ' · ' + DEV.gpuKind + ' · vram' + DEV.vramMB + ' · ' + (DEV.rich ? 'ALLRES' : 'окно')); A.bc('why', TIER_WHY.join(' ')); A.bc('gpu', DEV.gpu || 'неизвестна'); if (DEV.phone || DEV.ios) A.bc('phone', (DEV.ios ? 'iOS ' : '') + 'класс ' + DEV.pclass + ': ' + DEV.pwhy); }
   const WEAK = TIER !== 'high';             // ПК и ноутбуки класса mid/low
-  /* ЧАСТОТА ЭКРАНА. Цель регулятора нагрузки — кадр 16,7 мс (60 к/с) и на 60 Гц, и на 144 Гц. Раньше, если «лучший» кадр движка был ≥ 28 мс, цель молча становилась 33 мс (будто экран 30 Гц): слабый ноутбук, тянущий 25–35 к/с,
-     считался «в норме», и холст не снижался (в замере с замедлением процессора ×6 регулятор не срабатывал совсем). Теперь экран 30 Гц признаётся (A.dispSlow), только если три замера по 40 кадров requestAnimationFrame
-     (через 3, 10 и 25 с после загрузки, вкладка видима) ни разу не показали интервал короче 24 мс; в остальных случаях цель — 16,7 мс. */
-  /* ?diag=1: каждую секунду первых 30 с — число кадров, 95-й процентиль, самый долгий кадр и сколько кадров дольше 33 мс (журнал «fps»): по нему видно, где именно рвётся прокрутка */
-  if (/[?&]diag=1/.test(location.search)) (function frameLog() {
-    let last = 0, a = [], t0 = 0;
-    const f = t => { if (last) a.push(t - last); last = t; if (!t0) t0 = t;
-      if (t - t0 >= 1000) { const s = a.slice().sort((x, y) => x - y), n = s.length; if (n && A.bc) A.bc('fps', n + ' p95 ' + Math.round(s[Math.floor(n * .95)]) + ' макс ' + Math.round(s[n - 1]) + ' >33:' + s.filter(x => x > 33).length); a = []; t0 = t; }
-      if (t < 30000) requestAnimationFrame(f); };
-    requestAnimationFrame(f);
-  })();
-  /* ?diag=1: «что именно» тормозит — долгие кадры (≥ 45 мс) с виновником: файл и функция скрипта, который держал главный поток дольше всего (Chrome/Яндекс: long-animation-frame; иначе longtask без имени). Не больше 3 записей в секунду, строка «loaf» */
-  if (/[?&]diag=1/.test(location.search) && window.PerformanceObserver) (function loafLog() {
-    let n = 0, t0 = 0;
-    const put = e => { const now = performance.now(); if (now - t0 > 1000) { t0 = now; n = 0; } if (e.duration < 45 || n++ >= 3) return; const sc = (e.scripts || []).slice().sort((x, y) => y.duration - x.duration)[0];
-      A.bc && A.bc('loaf', Math.round(e.duration) + 'мс' + (e.blockingDuration ? ' блок ' + Math.round(e.blockingDuration) : '') + (e.renderStart ? ' отрис ' + Math.round(e.startTime + e.duration - e.renderStart) : '') + (sc ? ' | ' + String(sc.sourceURL || '').split('/').pop().split('?')[0] + ':' + (sc.sourceFunctionName || sc.invoker || '?') + ' ' + Math.round(sc.duration) + 'мс' + (sc.forcedStyleAndLayoutDuration > 4 ? ' раскладка ' + Math.round(sc.forcedStyleAndLayoutDuration) : '') + (e.scripts && e.scripts.length > 1 ? ' +' + (e.scripts.length - 1) : '') : '')); };
-    try { new PerformanceObserver(l => l.getEntries().forEach(put)).observe({type: 'long-animation-frame', buffered: true}); }
-    catch (e) { try { new PerformanceObserver(l => l.getEntries().forEach(put)).observe({type: 'longtask', buffered: true}); } catch (e2) { /* — */ } }
-  })();
+  /* ЧАСТОТА ЭКРАНА (третий проход). Журнал владельца с физического слабого ноутбука: «hz кадр экрана 32,6–33 мс» — экран (или режим питания браузера) отдаёт ≈ 30 кадров/с. Регулятор нагрузки при этом считал каждый кадр «медленным»
+     (бюджет 16,7 мс, порог 23 мс) и сразу опускал холст героя и пролёта до дна 0,62 («gov hero по памяти 0.62 e7», «gov fly по памяти 0.62 e7») — качество падало зря: кадры 33 мс и были потолком экрана.
+     Замер теперь честный и тихий: раунд по 40 кадров requestAnimationFrame идёт, только когда страница ничего не делает (диспетчер: прокрутки и вступления нет, герой дорисован и не разворачивает кадры), а не по таймеру
+     (под нагрузкой интервал растёт и не говорит про экран); берём 25-й процентиль интервалов (одиночные «догоняющие» короткие кадры после зависания его не портят). Раунд с 25-м процентилем ≥ 28 мс — «медленный»;
+     два таких раунда подряд — экран ≈ 30 Гц (A.dispSlow, A.dispMs): цель регулятора и пороги адаптации класса считаются от этого интервала. Раунд с < 24 мс — экран быстрый, замер окончен. Результат помнится сутки (localStorage astreya-disp):
+     экран не меняется между заходами, повторное открытие начинается уже с верной целью. Пока частота неизвестна, кадры, идущие ровно по ≈ 33 мс (≥ 75 % последних 40 в движении), считаются потолком экрана, а не лагом (A.dispGuess). */
   (function probeDisplay() {
-    A.dispSlow = false; let rounds = 0, seen = false;
-    const run = delay => setTimeout(() => {
-      if (document.visibilityState !== 'visible') return run(2000);
-      let last = 0, k = 0, mn = 1e9;
-      const f = t => { if (last) { mn = Math.min(mn, t - last); k++; } last = t; if (k < 40) requestAnimationFrame(f); else done(); };
-      const done = () => { rounds++; if (mn < 24) seen = true; A.dispMs = Math.round(Math.min(A.dispMs || 1e9, mn) * 10) / 10; A.dispSlow = false; /* замер частоты экрана только для диагностики: интервал 33 мс на ноутбуке владельца (Intel UHD) оказался следствием нагрузки (видеокарта не тянет 60 к/с), а не экраном 30 Гц — цель регулятора всегда 16,7 мс */ if (A.bc) A.bc('hz', 'кадр экрана ' + Math.round(mn * 10) / 10 + ' мс'); if (!seen && rounds < 3) run(rounds === 1 ? 7000 : 15000); };
+    A.dispSlow = false; A.dispMs = 0; A.dispKnown = false;
+    try { const m = JSON.parse(localStorage.getItem('astreya-disp') || 'null'); if (m && m.ms > 0 && Date.now() - m.at < 864e5 && !/[?&]disp=0\b/.test(location.search)) { A.dispMs = m.ms; A.dispSlow = m.ms >= 28; A.dispKnown = true; if (A.bc) A.bc('hz', 'из памяти ' + m.ms + ' мс' + (A.dispSlow ? ' (экран ≈ 30 Гц)' : '')); return; } } catch (e) { /* — */ }
+    let slowRounds = 0, tries = 0; const t0 = performance.now(), q25 = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length * 0.25)]; };
+    const save = () => { try { localStorage.setItem('astreya-disp', JSON.stringify({ms: A.dispMs, at: Date.now()})); } catch (e) { /* — */ } };
+    const quiet = () => document.visibilityState === 'visible' && (!A.perf || !A.perf.quiet || A.perf.quiet(700));
+    const later = d => setTimeout(round, d);
+    function round() {
+      if (A.dispKnown) return;
+      if (performance.now() - t0 > 60000) { A.dispKnown = true; return; }             // так и не было тишины за минуту: экран считаем быстрым (как раньше), не гадаем
+      if (!quiet()) return later(1500);
+      const a = []; let last = 0;
+      const f = t => {
+        if (!quiet() && a.length < 40) { return later(1500); }                           // посреди раунда началась работа — раунд не считается
+        if (last) a.push(t - last); last = t;
+        if (a.length < 40) return requestAnimationFrame(f);
+        tries++; const q = q25(a), ms = Math.round(q * 10) / 10;
+        if (A.bc) A.bc('hz', 'кадр экрана ' + ms + ' мс (раунд ' + tries + ')');
+        if (ms < 24) { A.dispMs = ms; A.dispSlow = false; A.dispKnown = true; save(); return; }
+        slowRounds++; A.dispMs = ms;
+        if (slowRounds >= 2) { A.dispSlow = true; A.dispKnown = true; if (A.bc) A.bc('hz', 'экран ≈ 30 Гц: цель регулятора 33 мс'); save(); return; }
+        later(2500);
+      };
       requestAnimationFrame(f);
-    }, delay);
-    run(3000);
+    }
+    A.dispProbe = () => later(0);                       // для проверок: запустить раунд сейчас
+    later(2500);
   })();
+  /* цель кадра для регулятора и порогов адаптации: измеренный интервал экрана (≈ 30 Гц → 33 мс), иначе 16,7 мс */
+  const dispBudget = () => A.dispKnown ? (A.dispSlow ? Math.max(28, A.dispMs || 33.3) : 16.67) : (A.dispGuess ? 33.3 : 16.67);
   const TIER_PX = {high: 2.1e6, mid: 1.6e6, low: 1.1e6};       // пикселей на холсте героя
   const UP_GAP_FW = 60;      // мощный ПК: пролёт, пока листают героя — одна заливка ключа не чаще раза в 60 мс (49 ключей ≈ 3 с вместо пачки за 0,7 с)
   const UP_GAP_H = 18;       // мощный ПК: в движении тяжёлая заливка в видеопамять — не чаще раза в 18 мс (раньше — в каждом кадре: на первом заходе, пока ключи ещё заливаются, это давало рваные кадры и на 144 Гц)
@@ -324,6 +337,7 @@
     let flyCam = null;                                                              // дорожка камеры пролёта (для живой книги: js/house.js проецирует углы журнала камерой, которой нарисован кадр)
     let lastJarOk = null, dtEma = 16.7, minDt = 16.7, slowRun = 0, govChanges = 0, govEdge = false;
     const perfRing = new Float32Array(240); let perfN = 0;
+    const dtRing = new Float32Array(40); let drI = 0;
     /* пролёт на телефоне — как на ПК: все ключи лежат в видеопамяти целиком (900×1600 + глубина ≈ 7 МБ на ключ, ≈ 350 МБ на 49), без «быстрого режима» по уменьшенным копиям: картинка в движении такая же чёткая, как в покое.
        Герой, пока журнал открыт, свою видеопамять отдаёт (trim). После падения вкладки (A.lite) — прежнее окно кадров + копии: память вдвое меньше, пролёт тот же */
     const FULL = /[?&]full=1/.test(location.search);                                // ?full=1 — все ключи пролёта в видеопамяти (по умолчанию на телефоне — широкое окно, см. winR)
@@ -764,8 +778,9 @@
       if (inView && Math.abs(vp) * KS > MOVING && dtRaw > 0) {
         applyLearned();
         const dtc = Math.min(dtRaw, 80); minDt = Math.max(5, Math.min(minDt + 0.004, dtc));
+        dtRing[drI++ % 40] = dtc; if (drI >= 40 && !A.dispKnown) { let n33 = 0; for (let i = 0; i < 40; i++) if (dtRing[i] >= 29 && dtRing[i] <= 38) n33++; A.dispGuess = n33 >= 30; }          // частота экрана ещё не измерена: кадры, идущие ровно по ≈ 33 мс, — потолок экрана 30 Гц, а не лаг
         if (!isPortrait() || GOV_PHONE) dtEma += (dtc - dtEma) * 0.15;          // (эта строка попала в комментарий в 73f86cc — среднее время кадра застыло на 16,7 мс; на экране ≥ 90 Гц порог оказывался ниже, и регулятор срезал холст и сетку при первой же прокрутке героя: «мыло» и зубчики на кромках)
-        const base = isPortrait() ? 16.67 : A.dispSlow ? 33.33 : 16.67;         // цель — 60 кадров/с при любой частоте экрана (раньше на ПК цель равнялась кадру экрана: на 120–144 Гц любой кадр дольше 8–10 мс считался медленным); дисплей на 30 к/с — 33 мс
+        const base = isPortrait() ? 16.67 : dispBudget();         // цель — 60 кадров/с при любой частоте экрана (раньше на ПК цель равнялась кадру экрана: на 120–144 Гц любой кадр дольше 8–10 мс считался медленным); дисплей на 30 к/с — 33 мс
         const other = A.jarBusy && A.jarBusy[FLY ? 'hero' : 'fly'];          // соседний движок сейчас грузит кадры (пролёт начинает грузиться на 40 % героя): кадры героя в это время дольше не из-за его холста — их не считаем
         if (other) slowRun = 0; else if (dtEma > base * 1.35 + 0.5) slowRun++; else slowRun = 0;
         /* Ступени регулятора (ПК): 1) дешёвое и незаметное — шаги уточнения кромок 20 → 7; 2) холст 0,9; 3) холст 0,8 — ниже не опускаем (раньше шло до 0,65: на записи заказчика текстуры «мылились», а кромки плит шли

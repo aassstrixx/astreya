@@ -102,6 +102,9 @@
   A.perf = {
     P: {SCENE: 1, NEAR: 2, TRANSITION: 3, PAGES: 4, BG: 5},
     can, idle, kick, veiled,
+    scrolling: () => now() - S.lastScroll < QUIET,                     // идёт прокрутка (дёшево: без снимка состояния)
+    /* «страница ничего не делает»: нет прокрутки ms мс, вступление прошло, герой дорисован и не разворачивает кадры; '' — тихо (для честного замера частоты экрана) */
+    quiet(ms) { if (S.hidden || now() - S.lastScroll < (ms || 700) || S.intro || now() < S.introUntil || veiled()) return false; if (!S.heroDrawn && !S.noHero) return false; const h = probes.hero && !S.heroOff ? probes.hero() : null; return !(h && (h.up > 0 || h.net > 0)); },
     probe(name, fn) { probes[name] = fn; },
     /* фоновая задача. light — задача лёгкая для главного потока (только сеть: предзагрузка данных): её не задерживает работа героя по разворачиванию кадров. fn(deadline) выполняется, когда can(prio) пусто и needs() (если есть) истинно; вернула true и step — поставится снова (шаг за шагом). Задача с тем же id заменяет прежнюю */
     task(fn, o) {
