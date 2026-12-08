@@ -198,6 +198,8 @@
       if (soft || weakIntel) tier = 'low';
       else if (cores <= 4 || (mem !== null && mem <= 4) || igpu) tier = 'mid';
     }
+    /* память измерительной адаптации (см. demoteTier): прошлый заход понизил класс по фактическим кадрам — начинаем сразу с него (не выше записанного); принудительный ?tier=, телефон и iPad память не читают */
+    if (!forced && !inp.phone && !ios && inp.memo && inp.memo.t && ['high', 'mid', 'low'].indexOf(inp.memo.t) > ['high', 'mid', 'low'].indexOf(tier)) { tier = inp.memo.t; why.push('память: ' + inp.memo.t); }
     /* допустимая нагрузка на видеопамять, МБ: дискретная видеокарта при ≥ 8 ГБ ОЗУ и ≥ 6 потоках — 1100; без этих условий — 500; встроенная — 380 (260 при малой/неизвестной памяти); мобильная, программная и неизвестная — 260 */
     let vramMB = kind === 'discrete' ? (mem !== null && mem >= 8 && cores >= 6 ? 1100 : 500) : kind === 'integrated' ? (mem !== null && mem >= 8 ? 380 : 260) : 260;
     if (forced && tier === 'high') vramMB = (mem || 4) >= 8 ? 1100 : 500;          // ?tier=high — проверка режима «все кадры» на любом компьютере (как раньше: при памяти ≥ 8 ГБ)
@@ -211,14 +213,16 @@
   A.deviceProfile = deviceProfile;          // чистая функция: для проверок (tools/check-perf-v2.js) и разбора
   const DEV = (() => {
     const phone = (() => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 520; } catch (e) { return false; } })();
-    try { return deviceProfile({search: location.search, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, gpu: glProbe().gpu, phone, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints, sw: screen.width, sh: screen.height, dpr: window.devicePixelRatio, lite: !!A.lite, noRich: (phone || isIOS(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)) && !/[?&]tier=high\b/.test(location.search)}); }          // телефон: мобильная графика не бывает «мощной» (раньше флагман с 8 ГБ получал все 49 ключей в видеопамяти — страницы убивались iOS/Android по памяти)
+    let memo = null; try { if (/[?&]tierreset=1\b/.test(location.search)) localStorage.removeItem('astreya-tier'); else { const m = JSON.parse(localStorage.getItem('astreya-tier') || 'null'); if (m && Date.now() - m.at < 432e5) memo = m; } } catch (e) { /* — */ }
+    try { return deviceProfile({memo, search: location.search, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, gpu: glProbe().gpu, phone, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints, sw: screen.width, sh: screen.height, dpr: window.devicePixelRatio, lite: !!A.lite, noRich: (phone || isIOS(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)) && !/[?&]tier=high\b/.test(location.search)}); }          // телефон: мобильная графика не бывает «мощной» (раньше флагман с 8 ГБ получал все 49 ключей в видеопамяти — страницы убивались iOS/Android по памяти)
     catch (e) { return {tier: 'high', forced: false, cpu: 'mid', cores: 4, gpuKind: 'unknown', gpu: '', mem: null, vramMB: 260, rich: false, ios: false, phone: false, pclass: 'mid', pwhy: 'ошибка определения', why: ['ошибка определения']}; }
   })();
-  const TIER = DEV.tier, TIER_WHY = DEV.why;
+  let TIER = DEV.tier;                       // let: измерительная адаптация может понизить класс на ходу (demoteTier); всё, что от него зависит, читает его в момент использования
+  const TIER_WHY = DEV.why;
   A.tier = TIER; A.device = DEV;
   /* запись журнала обрезается до 48 знаков: сначала то, что применено (класс, тип видеокарты, бюджет видеопамяти, режим), потом причины и видеокарта отдельными строками */
   if (A.bc) { A.bc('tier', TIER + (DEV.forced ? ' (?tier)' : '') + ' · ' + DEV.gpuKind + ' · vram' + DEV.vramMB + ' · ' + (DEV.rich ? 'ALLRES' : 'окно')); A.bc('why', TIER_WHY.join(' ')); A.bc('gpu', DEV.gpu || 'неизвестна'); if (DEV.phone || DEV.ios) A.bc('phone', (DEV.ios ? 'iOS ' : '') + 'класс ' + DEV.pclass + ': ' + DEV.pwhy); }
-  const WEAK = TIER !== 'high';             // ПК и ноутбуки класса mid/low
+  let WEAK = TIER !== 'high';               // ПК и ноутбуки класса mid/low
   /* ЧАСТОТА ЭКРАНА (третий проход). Журнал владельца с физического слабого ноутбука: «hz кадр экрана 32,6–33 мс» — экран (или режим питания браузера) отдаёт ≈ 30 кадров/с. Регулятор нагрузки при этом считал каждый кадр «медленным»
      (бюджет 16,7 мс, порог 23 мс) и сразу опускал холст героя и пролёта до дна 0,62 («gov hero по памяти 0.62 e7», «gov fly по памяти 0.62 e7») — качество падало зря: кадры 33 мс и были потолком экрана.
      Замер теперь честный и тихий: раунд по 40 кадров requestAnimationFrame идёт, только когда страница ничего не делает (диспетчер: прокрутки и вступления нет, герой дорисован и не разворачивает кадры), а не по таймеру
@@ -254,7 +258,42 @@
     later(2500);
   })();
   /* цель кадра для регулятора и порогов адаптации: измеренный интервал экрана (≈ 30 Гц → 33 мс), иначе 16,7 мс */
+  /* ИЗМЕРИТЕЛЬНАЯ АДАПТАЦИЯ КЛАССА (третий проход, п. 2). Автоопределение по строке видеокарты ошибается (неизвестная графика, Safari, драйвер, режим питания): класс должен поправляться по фактическим кадрам, без перезагрузки.
+       • Первые секунды: окно с 1,5 до 4,5 с после первого кадра героя (стартовые блокировки позади, вступление ещё играет): если 95-й процентиль кадра > порога или ≥ 25 % кадров дольше порога — класс на ступень ниже (high → mid → low).
+         Порог — от измеренной частоты экрана: max(40 мс, 1,4 × цель), то есть на экране 30 Гц кадры по 33 мс «лагом» не считаются.
+       • В движении: регулятор нагрузки дошёл до дна (холст и кромки на минимуме), а кадры всё ещё дольше цели в 2 × govSlow кадров подряд — тоже ступень вниз.
+       • Класс понижается ТОЛЬКО вниз и не чаще раза за решение; новые значения (бюджет холста, окно ключей, лимиты) вступают в силу на следующем движении (стартовый масштаб applyLearned), а не посреди текущего: раннее решение при активной прокрутке ждёт покоя.
+       • Результат — в localStorage astreya-tier на 12 часов: повторное открытие сразу начинается с нужного класса (deviceProfile читает память). ?tier=… принудителен и память не читает и не пишет; ?tierreset=1 — стереть память.
+       • Не касается телефона и iPad (у них свой класс — pclass) и режима «все кадры» (RICH — по типу видеокарты). */
+  const TIER_ORDER = ['high', 'mid', 'low'];
+  function demoteTier(why, atRest, n) {
+    if (DEV.forced || PHONE || DEV.ios) return false;
+    const i = TIER_ORDER.indexOf(TIER); if (i < 0 || i >= TIER_ORDER.length - 1) return false;
+    if (atRest && A.perf && A.perf.scrolling && A.perf.scrolling() && (n || 0) < 24) { setTimeout(() => demoteTier(why, true, (n || 0) + 1), 500); return true; }          // идёт прокрутка — применим в покое
+    const from = TIER; TIER = TIER_ORDER[i + 1]; WEAK = true; RES[0] = TIER === 'low' ? 3 : 4; A.tier = TIER; DEV.tier = TIER; (DEV.demoted = DEV.demoted || []).push(from + ' → ' + TIER + ': ' + why);
+    try { localStorage.setItem('astreya-tier', JSON.stringify({t: TIER, at: Date.now(), why})); } catch (e) { /* — */ }
+    if (A.bc) { A.bc('tier', from + ' → ' + TIER + ' (измерение)'); A.bc('why', why); }
+    ctrls.forEach(c => { try { c.retune && c.retune(); } catch (e) { /* — */ } });
+    return true;
+  }
+  let tierWatchOn = false;
+  function tierWatch() {
+    if (tierWatchOn || DEV.forced || PHONE || DEV.ios || TIER === 'low') return; tierWatchOn = true;
+    const t0 = performance.now(), a = []; let last = 0;
+    const f = t => {
+      const el = t - t0;
+      if (last && el >= 1500 && el <= 4500 && !document.hidden) a.push(t - last);
+      last = t;
+      if (el < 4600) return requestAnimationFrame(f);
+      if (a.length < 20) { if (A.bc) A.bc('watch', 'кадров в окне мало: ' + a.length); return; }
+      const s = a.slice().sort((x, y) => x - y), p95 = s[Math.floor(s.length * 0.95)], b = dispBudget(), thr = Math.max(40, b * 1.4), share = a.filter(x => x > thr).length / a.length;
+      if (A.bc) A.bc('watch', 'p95 ' + Math.round(p95) + ' мс, дольше ' + Math.round(thr) + ' мс: ' + Math.round(share * 100) + ' %');
+      if (p95 > thr || share >= 0.25) demoteTier('первые секунды: p95 кадра ' + Math.round(p95) + ' мс при цели ' + Math.round(b) + ' мс, доля кадров дольше ' + Math.round(thr) + ' мс — ' + Math.round(share * 100) + ' %', true);
+    };
+    requestAnimationFrame(f);
+  }
   const dispBudget = () => A.dispKnown ? (A.dispSlow ? Math.max(28, A.dispMs || 33.3) : 16.67) : (A.dispGuess ? 33.3 : 16.67);
+  A.dispBudget = dispBudget; A.demoteTier = demoteTier;          // для проверок (tools/check-perf-v2.js)
   const TIER_PX = {high: 2.1e6, mid: 1.6e6, low: 1.1e6};       // пикселей на холсте героя
   const UP_GAP_FW = 60;      // мощный ПК: пролёт, пока листают героя — одна заливка ключа не чаще раза в 60 мс (49 ключей ≈ 3 с вместо пачки за 0,7 с)
   const UP_GAP_H = 18;       // мощный ПК: в движении тяжёлая заливка в видеопамять — не чаще раза в 18 мс (раньше — в каждом кадре: на первом заходе, пока ключи ещё заливаются, это давало рваные кадры и на 144 Гц)
@@ -703,7 +742,7 @@
       const pair = hall.draw(pc, 0, !window.__ASTREYA_NOAA, {jk, lift});                          // сглаживание кромок — всегда, когда кадр строится перепроекцией (между ключами): раньше только в движении, а в покое сцену подтягивало к ключу (без перепроекции); теперь покой бывает между ключами, и без сглаживания кромки по глубине шли «лесенкой»
       if (!pair) return false;
       lastDraw = {ka: pair.ka, kb: pair.kb, t: pair.t, single: !!pair.single};
-      if (!firstDrawn) { firstDrawn = true; if (A.bc) A.bc('draw', (FLY ? 'fly ' : 'hero ') + 'первый кадр на ' + Math.round((performance.now() - born) / 100) / 10 + ' с (ключей ' + loadedKeys + '/' + NH + ')'); if (!FLY && A.perf) A.perf.set('heroDrawn', true); const intro = cp < 0.02 && !FLY; unveiled(() => { if (intro) root.classList.add('ar-intro'); root.classList.add('ready'); }, FLY); }
+      if (!firstDrawn) { firstDrawn = true; if (!FLY && !isPortrait()) tierWatch(); if (A.bc) A.bc('draw', (FLY ? 'fly ' : 'hero ') + 'первый кадр на ' + Math.round((performance.now() - born) / 100) / 10 + ' с (ключей ' + loadedKeys + '/' + NH + ')'); if (!FLY && A.perf) A.perf.set('heroDrawn', true); const intro = cp < 0.02 && !FLY; unveiled(() => { if (intro) root.classList.add('ar-intro'); root.classList.add('ready'); }, FLY); }
       if (jar) {
         const ok = jar.draw(pc, pair, {jk, lift, ground, halo, fixed: FLY ? 0 : -1, base: FLY, skip: FLYBAKE}); lastJarOk = ok;
         if (FLY && A.flyOnDraw && flyCam && jar.proj) { try { A.flyOnDraw(pc, flyCam.view(pc), jar.proj); } catch (e) { /* — */ } }       // живая книга встаёт по той же камере, что и кадр
@@ -791,7 +830,8 @@
           else if (!govEdge) { govEdge = true; if (hall && hall.setRefine) hall.setRefine(7); }
           else resScale = resScale > 0.9 ? 0.9 : resScale > 0.8 ? 0.8 : resScale > 0.72 ? 0.72 : floorR;
           govChanges++; A.bc && A.bc('gov', (FLY ? 'fly ' : 'hero ') + resScale + (govEdge ? ' e7' : '') + ' dt' + Math.round(dtEma)); slowRun = 0; lastGov = now(); learn(); sizeCanvas(); armRestore();
-        }          // сетку не режем: на ней держатся кромки (на половинной — пилообразные), а нагрузку даёт в основном число пикселей холста
+        } else if (!isPortrait() && !PHONE && govEdge && resScale <= floorR + 1e-6 && slowRun >= PROF(false).govSlow * 2 && now() - lastGov > 3000 && demoteTier('движение: кадры дольше цели ' + Math.round(base) + ' мс при минимальном холсте (dt ' + Math.round(dtEma) + ' мс)')) { slowRun = 0; lastGov = now(); }          // холст и кромки уже на минимуме, а кадры всё ещё медленные — класс ступенью ниже
+        // сетку не режем: на ней держатся кромки (на половинной — пилообразные), а нагрузку даёт в основном число пикселей холста
       }
       if (upQ.length) {
         /* пролёт на мощном ПК держит в видеопамяти все 49 ключей (≈ 500 МБ): по журналу владельца они заливались пачкой за 0,7 с (f24 → f49) в момент первой прокрутки героя — рваные кадры в начале. Пока герой ещё листают
@@ -817,14 +857,14 @@
     /* Память регулятора: что он уже выбрал для этого компьютера (холст и шаги кромок), запоминается на сессию (sessionStorage) и 10 минут. Без неё в покое холст возвращается к полному, и в каждой новой прокрутке
        слабый ноутбук снова начинал с полного размера и ~24 медленных кадров, пока регулятор опять не снижал (рывки в начале каждого жеста). Теперь в начале движения холст сразу такой, как выбрано; в покое — по-прежнему полный.
        Стартовые значения классов — CFG (этап 7 PERFORMANCE-V2, см. ниже). */
-    const GOV_KEY = 'astreya-gov', GOV_TTL = TIER === 'low' ? 288e5 : 600000;
+    const GOV_KEY = 'astreya-gov', govTtl = () => TIER === 'low' ? 288e5 : 600000;
     let learned = null;
-    try { const j = JSON.parse(window.sessionStorage.getItem(GOV_KEY) || 'null'); if (j && Date.now() - j.t < GOV_TTL) learned = j; } catch (e) { /* — */ }
+    try { const j = JSON.parse(window.sessionStorage.getItem(GOV_KEY) || 'null'); if (j && Date.now() - j.t < govTtl()) learned = j; } catch (e) { /* — */ }
     /* СТАРТОВЫЙ МАСШТАБ (PERFORMANCE-V2, этап 7). Раньше сниженный холст появлялся только после серии из 24 медленных кадров (на слабом ноутбуке — полторы секунды рывков в начале первого жеста), а у класса low стартовал с 0,9.
        Теперь класс задаёт безопасный масштаб заранее (CFG.pc[tier].res / edge: high 1,0, mid 0,9, low 0,82 + кромки в 7 шагов), и он включается с НАЧАЛОМ движения (applyLearned). В покое холст полный (restoreQ возвращает 1,0 через ≈ 1,4 с без движения):
        заставка и все остановки — в полной резкости. Во время движения качество ступенями не чаще раза в 1,5 с (шаги 0,9 → 0,8 → 0,72 → пол) и только вниз; вверх — лишь в покое. Опыт самого регулятора (learned: сессия, 10 мин / 8 ч у low) главнее — берётся более осторожное из двух. */
-    const startL = (() => { const c = CFG.pc[TIER]; return c.res < 1 || c.edge ? {r: c.res, e: c.edge ? 1 : 0, t: 0} : null; })();
-    const lrn = () => { const L = learned && Date.now() - learned.t <= GOV_TTL ? learned : null; return L && startL ? {r: Math.min(L.r, startL.r), e: L.e || startL.e} : (L || startL); };
+    const startLf = () => { const c = CFG.pc[TIER]; return c.res < 1 || c.edge ? {r: c.res, e: c.edge ? 1 : 0, t: 0} : null; };
+    const lrn = () => { const startL = startLf(), L = learned && Date.now() - learned.t <= govTtl() ? learned : null; return L && startL ? {r: Math.min(L.r, startL.r), e: L.e || startL.e} : (L || startL); };
     const learn = () => { if (isPortrait()) return; learned = {r: resScale, e: govEdge ? 1 : 0, t: Date.now()}; try { window.sessionStorage.setItem(GOV_KEY, JSON.stringify(learned)); } catch (e) { /* — */ } };
     const applyLearned = () => {
       const L = lrn();
@@ -896,6 +936,7 @@
       govForce(k) { resScale = k; sizeCanvas(); armRestore(); schedule(); },          // для проверок: как если бы регулятор нагрузки снизил холст до k; через ≈ 1,4 с покоя он должен вернуться к полному
       /* для проверок: только уменьшенные копии (полные кадры и спрайты выгружены и не разворачиваются) — так выглядит прокрутка, пока рядом нет полных кадров */
       lowOnly(on) { lowOnlyF = !!on; if (on && hall) { for (let k = 0; k < NH; k++) { if (resident[k]) { hall.dropKey(k); resident[k] = 0; } if (resJ[k] && jar) { jar.dropSprite(k); resJ[k] = 0; } } } dirty = true; schedule(); },
+      retune() { dirty = true; schedule(); },          // класс понижен (demoteTier): следующее движение применит новые значения (startLf → applyLearned → sizeCanvas)
       fly: FLY, preload(urgent) { if (FLY) { openData(urgent); if (urgent) pump(); } }, activate() { if (FLY) openGL(); }, warm() { if (FLY) openGL(); }, gates: () => ({data: dataGate, gl: glGate, ready: !!hall && firstDrawn, loaded: loadedKeys, n: NH}),          // preload — этап A (данные, без WebGL), activate — этап B (графика), warm — оба, как раньше
       /* телефон: пока читатель далеко от этого движка (герой — когда он погас, пролёт — когда журнал уже открыт), его видеопамять отдаётся: полные кадры, уменьшенные копии, спрайты, холсты в 2×2.
          Пролёт оставляет последний кадр целиком и три последних уменьшенных (подложка под журналом). trim(false) — всё разворачивается снова от положения (первыми — ближайшие кадры); ready() — можно ли нарисовать текущее положение */

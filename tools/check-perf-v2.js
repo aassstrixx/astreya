@@ -285,6 +285,47 @@ const INIT = `(() => {
     }
   }
 
+  {
+    /* ===== третий проход: измерительная адаптация класса, память класса, частота экрана ===== */
+    const RTX = `for (const G of [WebGL2RenderingContext, WebGLRenderingContext]) { const gp = G.prototype.getParameter; G.prototype.getParameter = function (q) { return q === 0x9246 ? 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)' : gp.apply(this, arguments); }; }
+      Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 12}); Object.defineProperty(navigator, 'deviceMemory', {get: () => 8});`;
+    const ctx = await b.newContext({viewport: {width: 1280, height: 720}, locale: 'ru-RU', ignoreHTTPSErrors: true});
+    await ctx.addInitScript(INIT); await ctx.addInitScript(RTX);
+    const mk = async q => { const pg = await ctx.newPage(); pg._errs = []; pg.on('pageerror', e => pg._errs.push(String(e.message).slice(0, 160))); await pg.route(/^https:\/\/fonts\./, r => r.abort()); await pg.route('**/api/assistant/status', r => r.fulfill({status: 200, contentType: 'application/json', body: '{"ai":false}'})); await pg.goto(srv.url + '/index.html?' + q, {waitUntil: 'commit'}); return pg; };
+    const ti = pg => pg.evaluate(() => ({tier: window.Astreya.tier, forced: window.Astreya.device.forced, why: window.Astreya.device.why.join(' '), mem: (() => { try { return JSON.parse(localStorage.getItem('astreya-tier')); } catch (e) { return null; } })(), dem: window.Astreya.device.demoted || []}));
+    // 1) медленная сцена (программный GL при подменённой RTX): первые секунды дают p95 кадра больше порога — класс high → mid без перезагрузки
+    let pg = await mk('diag=1&tierreset=1'); await heroDrawn(pg);
+    const t0 = await ti(pg);
+    t(t0.tier === 'high' && !t0.forced, 'адаптация: видеокарта RTX (подмена), 12 потоков, 8 ГБ — автоматически high', t0);
+    const dem = await wf(pg, () => window.Astreya.tier !== 'high', null, 40000);
+    const t1 = await ti(pg);
+    t(dem && t1.tier === 'mid' && t1.dem.length === 1 && /первые секунды/.test(t1.dem[0]), 'адаптация: по p95 кадров первых секунд класс понижен high → mid (без перезагрузки, одна ступень)', t1);
+    t(t1.mem && t1.mem.t === 'mid', 'адаптация: результат записан в localStorage (astreya-tier) для повторного открытия', t1.mem);
+    t(!pg._errs.length, 'адаптация: ошибок в консоли нет', pg._errs);
+    await pg.close();
+    // 2) повторное открытие в том же профиле браузера: сразу mid («память»); принудительный ?tier=high память не читает и не пишет
+    pg = await mk('diag=1'); await wf(pg, () => window.Astreya && window.Astreya.device, null, 30000);
+    const t2 = await ti(pg);
+    t(t2.tier === 'mid' && /память: mid/.test(t2.why), 'повторное открытие: класс mid берётся из памяти сразу (причина «память: mid»)', t2);
+    await pg.close();
+    pg = await mk('diag=1&tier=high'); await heroDrawn(pg); await pg.waitForTimeout(8000);
+    const t3 = await ti(pg);
+    t(t3.tier === 'high' && t3.forced && !t3.dem.length && t3.mem && t3.mem.t === 'mid', 'принудительный ?tier=high: память не читается, класс не понижается за 8 с медленных кадров, память не затёрта', t3);
+    await pg.close();
+    pg = await mk('diag=1&tierreset=1'); await wf(pg, () => window.Astreya && window.Astreya.device, null, 30000);
+    const t4 = await pg.evaluate(() => ({tier: window.Astreya.tier, mem: localStorage.getItem('astreya-tier')}));
+    t(t4.tier === 'high' && t4.mem === null, '?tierreset=1 стирает память класса', t4);
+    await pg.close();
+    // 3) частота экрана: из памяти; бюджет регулятора от неё
+    await ctx.addInitScript(() => { try { localStorage.setItem('astreya-disp', JSON.stringify({ms: 33.1, at: Date.now()})); } catch (e) {} });
+    pg = await mk('diag=1&tier=mid'); await wf(pg, () => window.Astreya && window.Astreya.dispBudget, null, 30000);
+    const d1 = await pg.evaluate(() => { const A = window.Astreya, o = {known: A.dispKnown, slow: A.dispSlow, ms: A.dispMs, b: A.dispBudget()}; A.dispKnown = true; A.dispSlow = false; o.bFast = A.dispBudget(); A.dispKnown = false; A.dispGuess = true; o.bGuess = A.dispBudget(); return o; });
+    t(d1.known && d1.slow && d1.b >= 33 && d1.bFast === 16.67 && d1.bGuess === 33.3, 'частота экрана: из памяти (экран ≈ 30 Гц) цель регулятора ≈ 33 мс, у быстрого экрана 16,7 мс, у «ровных 33 мс» до замера — 33 мс', d1);
+    const q1 = await pg.evaluate(() => ({ok: typeof window.Astreya.perf.quiet === 'function', scr: window.Astreya.perf.scrolling()}));
+    t(q1.ok && q1.scr === false, 'диспетчер: quiet() / scrolling() доступны для замера частоты экрана', q1);
+    await pg.close(); await ctx.close();
+  }
+
   await b.close(); srv.close();
   console.log('\n' + (bad.length ? 'ПРОВАЛОВ: ' + bad.length + '\n  - ' + bad.join('\n  - ') : 'Всё в порядке') + '\nПроверок пройдено: ' + ok);
   process.exit(bad.length ? 1 : 0);
