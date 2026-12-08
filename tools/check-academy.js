@@ -2,7 +2,7 @@
 /* Проверка страницы «Обучение» (ASTREYA ACADEMY) в браузере: нужны Playwright и Chromium (без них проверка пропускается).
    Что проверяется: восемь зон по порядку (по макету заказчика); первый экран (текст слева, рендер аудитории справа, товары на столе внутри кадра); «Как пройти регистрацию?» — четыре шага со стрелками;
    преподаватели: рендер галереи (бархатная стена, восемь рам с портретами), подписи на табличках, подсветка при наведении, карточка со «снятым со стены» портретом (стрелки, Esc, фокус, «Выбрать семинар»); расписание: города (Москва, Санкт-Петербург, Ростов-на-Дону, Симферополь, Онлайн) и выпадающий список «Все форматы» меняют карточки и календарь,
-   «Показать ещё» раскрывает остальные; выбранное мероприятие — тёмно-синяя карточка, тот же день подсвечен в календаре; «Записаться» открывает форму семинара; практическое обучение — панорама из настоящих фото;
+   листалка по 3 карточки; выбранное мероприятие — тёмно-синяя карточка, тот же день подсвечен в календаре; «Записаться» открывает форму семинара; практическое обучение — панорама из настоящих фото;
    видеотека — настоящие заставки видео канала (файлы из assets/academy/videos.json) со ссылками на youtube.com/watch; вопросы раскрываются; статьи и финальный баннер на месте; адаптив без горизонтальной прокрутки; нет ошибок в консоли.
    Запуск: node tools/check-academy.js (после node tools/build.js). Код возврата ≠ 0 при ошибках. */
 'use strict';
@@ -117,11 +117,13 @@ const t = (cond, name, info) => { if (cond) ok++; else bad.push(name + (info !==
   await jc(p, '#fmt-chips [data-id="online"]'); await p.waitForTimeout(500); t((await p.evaluate(() => [...document.querySelectorAll('#sem-list .sem-item')].filter(x => !x.hidden).every(x => x.dataset.fmt === 'online'))), 'формат «Онлайн» оставляет только онлайн-мероприятия');
   t(await p.evaluate(() => /Онлайн/.test(document.querySelector('[data-ac-dd-l]').textContent) && getComputedStyle(document.getElementById('fmt-chips')).visibility === 'hidden'), 'выбор формата меняет подпись списка и закрывает его');
   await jc(p, '.ac-dd-b'); await p.waitForTimeout(400); await jc(p, '#fmt-chips [data-id="all"]'); await p.waitForTimeout(500); t((await visCards(p)).length === total0 && total0 > 0, 'сброс фильтров возвращает все предстоящие мероприятия');
-  t(await p.evaluate(() => { const l = document.getElementById('sem-list'), n = +l.dataset.fold, vis = [...l.querySelectorAll('.sem-item')].filter(x => !x.hidden), shown = vis.filter(x => x.getBoundingClientRect().height > 0).length, b = document.querySelector('[data-act="acad-fold"]'); return vis.length > n ? (shown === n && !b.hidden) : true; }), '«Показать ещё»: сначала видны первые карточки, кнопка есть');
-  if (await p.evaluate(() => !document.querySelector('[data-act="acad-fold"]').hidden)) {                       // кнопка появляется, когда подходящих мероприятий больше трёх (в демо-данных будущих может быть три)
-    await jc(p, '[data-act="acad-fold"]'); await p.waitForTimeout(500);
-    t(await p.evaluate(() => { const b = document.querySelector('[data-act="acad-fold"]'); return [...document.querySelectorAll('#sem-list .sem-item')].filter(x => !x.hidden).every(x => x.getBoundingClientRect().height > 0) && /Свернуть/.test(b.textContent); }), '«Показать ещё» раскрывает остальные мероприятия');
-    await jc(p, '[data-act="acad-fold"]'); await p.waitForTimeout(400);
+  t(await p.evaluate(() => { const l = document.getElementById('sem-list'), n = +l.dataset.fold, vis = [...l.querySelectorAll('.sem-item')].filter(x => !x.hidden), shown = vis.filter(x => x.getBoundingClientRect().height > 0).length, pg = document.querySelector('[data-ac-pager]'); return vis.length > n ? (shown === n && !pg.hidden) : shown === vis.length; }), 'листалка: на странице не больше трёх карточек, стрелки и точки страниц есть, если мероприятий больше трёх');
+  if (await p.evaluate(() => !document.querySelector('[data-ac-pager]').hidden)) {                       // листалка появляется, когда подходящих мероприятий больше трёх
+    const first = await p.evaluate(() => [...document.querySelectorAll('#sem-list .sem-item')].filter(x => x.getBoundingClientRect().height > 0).map(x => x.dataset.id).join());
+    await jc(p, '.ac-pg-b:not(.ac-pg-p)'); await p.waitForTimeout(1100);
+    t(await p.evaluate(f => { const sh = [...document.querySelectorAll('#sem-list .sem-item')].filter(x => x.getBoundingClientRect().height > 0).map(x => x.dataset.id); return sh.length > 0 && sh.length <= 3 && sh.join() !== f && document.querySelector('.ac-pg-d.on') === document.querySelectorAll('.ac-pg-d')[1]; }, first), 'листалка: «вперёд» показывает следующие карточки с анимацией, точка страницы переключается');
+    await jc(p, '.ac-pg-p'); await p.waitForTimeout(1100);
+    t(await p.evaluate(f => [...document.querySelectorAll('#sem-list .sem-item')].filter(x => x.getBoundingClientRect().height > 0).map(x => x.dataset.id).join() === f && document.querySelector('.ac-pg-p').disabled, first), 'листалка: «назад» возвращает первую страницу, левая стрелка отключена');
   }
   await jc(p, '#sem-list .sem-item:not([hidden]) .btn-fill'); await p.waitForSelector('#modal.open form[data-form="seminar"]', {timeout: 8000}).then(() => t(true, 'ok')).catch(() => t(false, '«Записаться» в карточке открывает форму семинара'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);

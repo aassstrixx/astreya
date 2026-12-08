@@ -82,7 +82,7 @@ function academyPage(ctx, C, P) {
     </li>`; };
   const wallPic = wallOk ? `<picture class="ac-wall-pic"><source media="(max-width: 1700px)" srcset="${esc(C.u(P, 'assets/academy/gallery-s.webp'))}"><img class="ac-wall-img" src="${esc(C.u(P, 'assets/academy/gallery.webp'))}" alt="${TX('common.pages.acadAlt')}" width="${WL.plate.w}" height="${WL.plate.h}" loading="lazy" decoding="async"></picture>` : '';
   const faculty = T ? `<section class="ac-tch" id="teachers" aria-labelledby="ac-fac-h">${bd('faculty')}<div class="ac-in">
-    <header class="rd-head ac-head-row reveal"><div class="ac-head-t"><span class="ac-eyebrow">${esc(F.eyebrow || T.eyebrow)}</span><h2 id="ac-fac-h">${esc(F.title || T.title)}</h2></div><p class="ac-side-p">${esc(F.lead || T.lead)}</p><p class="ac-hint">${esc(F.hint || '')}</p></header></div>
+    <header class="rd-head ac-head-row reveal"><div class="ac-head-t"><span class="ac-eyebrow">${esc(F.eyebrow || T.eyebrow)}</span><h2 id="ac-fac-h">${esc(F.title || T.title)}</h2></div><p class="ac-hint">${esc(F.hint || '')}</p></header></div>
     <div class="ac-wall${wallOk ? '' : ' no-wall'} reveal" data-ac-wall style="${wallOk ? `--ar:${WL.plate.w}/${WL.plate.h}` : ''}"
       data-sp='${esc(JSON.stringify({eyebrow: SP.eyebrow, factsTitle: SP.factsTitle, note: SP.note, cta: SP.cta, ask: SP.ask, close: SP.close, prev: SP.prev, next: SP.next, of: SP.of}))}'>
       ${wallPic}<ul class="ac-tl">${T.items.map(tcard).join('')}</ul></div>
@@ -113,7 +113,7 @@ function academyPage(ctx, C, P) {
         <div class="ac-ev-col"><div class="sem-list ac-evs" id="sem-list" data-fold="${K.fold || 3}">${sortedEvents.map(evCard).join('')}</div>
           <div class="empty" id="sem-empty" hidden><b>${esc(K.emptyTitle)}</b>${esc(K.emptyText)}</div></div>
       </div>
-      <div class="ac-cal-foot"><p class="ac-note">${I.info}<span>${esc(K.note)}</span></p><button class="ac-btn-o" type="button" data-act="acad-fold" data-more="${esc(K.more)}" data-less="${esc(K.less)}" aria-expanded="false" hidden><span>${esc(K.more)}</span></button></div>
+      <div class="ac-cal-foot"><p class="ac-note">${I.info}<span>${esc(K.note)}</span></p><div class="ac-pager" data-ac-pager hidden><button class="ac-pg-b ac-pg-p" type="button" data-act="acad-pg" data-dir="-1" aria-label="${esc(K.prev)}">${arrow}</button><span class="ac-pg-dots" data-ac-dots></span><button class="ac-pg-b" type="button" data-act="acad-pg" data-dir="1" aria-label="${esc(K.next)}">${arrow}</button></div></div>
     </div>
   </div></section>`;
 

@@ -7,7 +7,7 @@
    • всё остальное (чужие домены, запись, диапазоны, build.json, аналитика) браузер делает сам.
    Новая выкладка → новый sw.js (версия внутри меняется) → при активации старый кэш удаляется целиком. */
 'use strict';
-const V = 'baa1c1fb', CACHE = 'astreya-' + V, SLOW = 3500;
+const V = '178946bb', CACHE = 'astreya-' + V, SLOW = 3500;
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {

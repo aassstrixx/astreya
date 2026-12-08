@@ -199,7 +199,7 @@
     const rows = $$('.sem-item', list); let city = 'all', fmt = 'all';
     const allPast = rows.every(r => r.dataset.date < today());
     const acad = $('[data-acad]');
-    const foldN = +list.dataset.fold || 0, foldBtn = $('[data-act="acad-fold"]');
+    const pageN = +list.dataset.fold || 3, pager = $('[data-ac-pager]'), dotsEl = $('[data-ac-dots]'); let pg = 0, pgT = 0;                         // листалка мероприятий: по 3 карточки на странице
     /* ASTREYA ACADEMY: выбранное мероприятие — тёмно-синяя карточка; тот же день подсвечивается в календаре; календарь не показывает дни скрытых фильтром мероприятий */
     let selId = '';
     const byGo = go => rows.find(r => r.dataset.go === go);
@@ -207,15 +207,25 @@
       if (!acad) return; const cur = selId && rows.find(r => r.dataset.id === selId);
       $$('.sx-cal .sx-cd.ev').forEach(d => { const r = byGo(d.getAttribute('data-sx-go')); d.classList.toggle('acad-sel', !!(cur && r === cur)); d.classList.toggle('acad-off', !!(r && r.hidden)); });
     }
-    function fold() {                                        // «Показать ещё»: видны первые foldN подходящих карточек, остальные раскрываются кнопкой
-      if (!acad || !foldN) return;
-      const vis = rows.filter(r => !r.hidden); vis.forEach((r, i) => r.classList.toggle('is-fold', i >= foldN)); rows.filter(r => r.hidden).forEach(r => r.classList.remove('is-fold'));
-      const more = vis.length > foldN;
-      if (foldBtn) { foldBtn.hidden = !more; const open = list.classList.contains('is-open'); foldBtn.setAttribute('aria-expanded', String(open)); foldBtn.firstElementChild.textContent = open ? foldBtn.dataset.less : foldBtn.dataset.more; }
+    const visRows = () => rows.filter(r => !r.hidden), pagesN = () => Math.max(1, Math.ceil(visRows().length / pageN));
+    function paintPager() {                                  // стрелки и точки страниц; одной страницы мало — листалки нет
+      if (!pager) return; const n = pagesN(); pager.hidden = n < 2; if (n < 2) return;
+      dotsEl.innerHTML = Array.from({length: n}, (_, k) => '<button type="button" class="ac-pg-d' + (k === pg ? ' on' : '') + '" data-act="acad-pg" data-to="' + k + '" aria-label="' + (k + 1) + ' / ' + n + '"' + (k === pg ? ' aria-current="true"' : '') + '></button>').join('');
+      $$('[data-dir]', pager).forEach(b => { b.disabled = (+b.dataset.dir < 0 && pg <= 0) || (+b.dataset.dir > 0 && pg >= n - 1); });
     }
+    function showPage(to, dir) {                             // dir ≠ 0 — со сдвигом: старые карточки уходят, новые приезжают (по очереди); 0 — сразу
+      const vis = visRows(), n = pagesN(); to = Math.max(0, Math.min(n - 1, to)); clearTimeout(pgT);
+      const swap = () => { pg = to; let k = 0;
+        vis.forEach((r, i) => { const on = Math.floor(i / pageN) === pg; r.classList.remove('pg-out-l', 'pg-out-r', 'pg-in-l', 'pg-in-r'); r.style.animationDelay = ''; r.classList.toggle('pg-off', !on);
+          if (on && dir) { r.style.animationDelay = (k++ * 90) + 'ms'; void r.offsetWidth; r.classList.add(dir > 0 ? 'pg-in-r' : 'pg-in-l'); } });
+        rows.filter(r => r.hidden).forEach(r => r.classList.remove('pg-off')); paintPager(); paintDays(); };
+      if (!dir || to === pg) { swap(); return; }
+      vis.filter(r => !r.classList.contains('pg-off')).forEach(r => r.classList.add(dir > 0 ? 'pg-out-l' : 'pg-out-r')); pgT = setTimeout(swap, 240);
+    }
+    const fold = () => { if (acad) showPage(0, 0); };         // фильтр сменился — снова первая страница
     function select(id) {
       selId = id || ''; rows.forEach(r => { const on = r.dataset.id === selId; r.classList.toggle('is-sel', on); if (on) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current'); });
-      const cur = rows.find(r => r.dataset.id === selId); if (cur && cur.classList.contains('is-fold')) { list.classList.add('is-open'); fold(); }
+      const cur = rows.find(r => r.dataset.id === selId); if (cur && cur.classList.contains('pg-off')) { const to = Math.floor(visRows().indexOf(cur) / pageN); showPage(to, to > pg ? 1 : -1); }
       paintDays();
     }
     function ensure() { if (!acad) return; if (!rows.some(r => r.dataset.id === selId && !r.hidden)) { const f = rows.find(r => !r.hidden); select(f ? f.dataset.id : ''); } else paintDays(); }
@@ -230,7 +240,7 @@
     A.actions.city = (t, id) => { city = id; setOn($('#city-chips'), id); apply(); if (acad) { const s = $('.sx-tl-sec'); if (s && s.__draw) s.__draw(id); } };
     A.actions.fmt = (t, id) => { fmt = id; setOn($('#fmt-chips'), id); fmtLabel(); ddOpen(false); apply(); };
     A.actions['acad-dd'] = () => ddOpen(!(dd && dd.classList.contains('is-open')));
-    A.actions['acad-fold'] = () => { list.classList.toggle('is-open'); fold(); };
+    A.actions['acad-pg'] = t => { if (t.dataset.to !== undefined) { const to = +t.dataset.to; showPage(to, to > pg ? 1 : -1); } else { const d = +t.dataset.dir || 0; showPage(pg + d, d); } };
     A.actions['acad-more'] = t => {                           // «О преподавателях»: плавно раскрывает остальных (grid-template-rows 0fr → 1fr)
       const box = document.getElementById(t.dataset.target); if (!box) return; const open = !box.classList.contains('is-open');
       box.classList.toggle('is-open', open); box.setAttribute('aria-hidden', String(!open)); if (open) box.removeAttribute('inert'); else box.setAttribute('inert', '');

@@ -79,7 +79,7 @@ body[data-page="training"].menu-open .hdr,body[data-page="training"].search-open
 
 /* ---------- 03 · «Как пройти регистрацию?»: маршрут на тонкой линии ---------- */
 .ac-reg{position:relative;z-index:3;isolation:isolate;background:linear-gradient(180deg,#f3ecdc 0,#eee4cf 26%,var(--ac-band) 58%,var(--ac-bg2) 100%)}
-.ac-reg::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url(../assets/bg/stone-grain.webp?v=baa1c1fb) 0 0/512px 512px;opacity:.5}
+.ac-reg::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url(../assets/bg/stone-grain.webp?v=178946bb) 0 0/512px 512px;opacity:.5}
 .ac-reg-in{position:relative;align-items:start;padding:clamp(24px,3.3vw,68px) 0 clamp(24px,3.1vw,64px)}
 .ac-reg-t p{margin-top:clamp(6px,.75vw,14px)}
 .ac-steps{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 clamp(10px,1.9vw,40px);margin:clamp(4px,.5vw,10px) 0 0;padding:clamp(16px,1.7vw,34px) 0 0;list-style:none}
@@ -182,10 +182,10 @@ body[data-page="training"].menu-open .hdr,body[data-page="training"].search-open
 .ac-page .ac-dd-m .chip{justify-content:flex-start;width:100%;min-height:0;padding:10px 14px;border:0;border-radius:9px;background:transparent;font:600 13.5px/1 var(--sans);color:var(--ax-ink);box-shadow:none}
 .ac-page .ac-dd-m .chip:hover{background:rgba(22,34,62,.07)}
 .ac-page .ac-dd-m .chip.on{background:var(--ac-navy);color:#fff}
-.ac-cal-grid{display:grid;grid-template-columns:minmax(0,22.4%) minmax(0,1fr);gap:clamp(10px,1.45vw,30px);align-items:stretch;margin-top:clamp(12px,1.35vw,28px)}
+.ac-cal-grid{display:grid;grid-template-columns:minmax(0,22.4%) minmax(0,1fr);gap:clamp(10px,1.45vw,30px);align-items:start;margin-top:clamp(12px,1.35vw,28px)}
 .ac-cal-col{min-width:0}
 .ac-ev-col{min-width:0}
-.ac-evs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.45vw,30px);height:100%}
+.ac-evs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.45vw,30px)}
 .ac-page .ac-ev{display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;border:0;border-radius:var(--ac-r);background:var(--ac-cardg);box-shadow:0 0 0 1px rgba(120,84,40,.09),0 26px 38px -28px rgba(70,46,18,.55);overflow:hidden;cursor:pointer;
   transition:transform .7s var(--ac-ease),box-shadow .7s var(--ac-ease)}
 .ac-ev-pic{aspect-ratio:2.06/1;overflow:hidden;background:#e6dcc8}
@@ -207,19 +207,35 @@ body[data-page="training"].menu-open .hdr,body[data-page="training"].search-open
 .ac-page .ac-ev.is-sel{box-shadow:0 0 0 1.5px var(--ac-navy),0 30px 40px -26px rgba(11,26,51,.6)}
 .ac-page .ac-ev.is-sel .ac-ev-f{background:var(--ac-navy);border-color:var(--ac-navy);color:#fff}
 @media (hover:hover){.ac-page .ac-ev:hover{transform:translateY(-5px)}.ac-page .ac-ev:hover .ac-ev-pic img{transform:scale(1.05)}}
-.ac-page .ac-ev.is-fold{display:none}
-.ac-evs.is-open .ac-ev.is-fold{display:flex}
+.ac-page .ac-ev.pg-off{display:none}
+/* листалка по 3: уходящие карточки сдвигаются и гаснут, новые приезжают по очереди */
+@keyframes acPgInR{from{opacity:0;transform:translateX(46px)}to{opacity:1;transform:none}}
+@keyframes acPgInL{from{opacity:0;transform:translateX(-46px)}to{opacity:1;transform:none}}
+.ac-page .ac-ev.pg-in-r{animation:acPgInR .6s var(--ac-ease) both}
+.ac-page .ac-ev.pg-in-l{animation:acPgInL .6s var(--ac-ease) both}
+.ac-page .ac-ev.pg-out-l,.ac-page .ac-ev.pg-out-r{opacity:0;transition:opacity .22s ease,transform .24s ease}
+.ac-page .ac-ev.pg-out-l{transform:translateX(-38px)}
+.ac-page .ac-ev.pg-out-r{transform:translateX(38px)}
+.ac-pager{display:flex;align-items:center;gap:clamp(10px,1vw,18px)}
+.ac-pg-b{display:inline-flex;align-items:center;justify-content:center;width:clamp(34px,2.4vw,46px);height:clamp(34px,2.4vw,46px);padding:0;border:1px solid var(--ac-line);border-radius:50%;background:var(--ac-card);color:var(--ax-ink);cursor:pointer;box-shadow:0 10px 18px -16px rgba(96,62,30,.5);transition:background-color .35s var(--ac-ease),color .35s var(--ac-ease),opacity .35s var(--ac-ease),transform .35s var(--ac-ease)}
+.ac-pg-b .ic{width:45%;height:45%}
+.ac-pg-p .ic{transform:scaleX(-1)}
+.ac-pg-b:disabled{opacity:.35;cursor:default}
+@media (hover:hover){.ac-pg-b:not(:disabled):hover{background:var(--ac-navy);color:#fff;border-color:var(--ac-navy)}}
+.ac-pg-dots{display:flex;align-items:center;gap:8px}
+.ac-pg-d{width:9px;height:9px;padding:0;border:0;border-radius:99px;background:rgba(22,34,62,.25);cursor:pointer;transition:width .45s var(--ac-ease),background-color .45s var(--ac-ease)}
+.ac-pg-d.on{width:26px;background:var(--ac-navy)}
 .ac-page #sem-empty{margin:0;padding:clamp(18px,2vw,34px);border:1px dashed var(--ac-line);border-radius:var(--ac-r);background:rgba(255,250,242,.6)}
 .ac-cal-foot{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;margin-top:clamp(10px,1.1vw,22px)}
 .ac-cal-foot .ac-btn-o{margin-top:0}
 .ac-note{display:flex;align-items:center;gap:8px;margin:0;font:400 clamp(11px,.68vw,13px)/1.4 var(--sans);color:var(--ac-mut)}
 .ac-note .ic{flex:none;width:14px;height:14px}
 /* календарь месяца (модуль js/sales-pages.js) в виде компактной карточки макета */
-.ac-cal-col .sx-tl-sec{height:100%;margin:0;padding:0;background:none}
-.ac-cal-col .sx-tl-sec .wrap{width:auto;max-width:none;height:100%;margin:0;padding:0}
+.ac-cal-col .sx-tl-sec{height:auto;margin:0;padding:0;background:none}
+.ac-cal-col .sx-tl-sec .wrap{width:auto;max-width:none;height:auto;margin:0;padding:0}
 .ac-cal-col .sx-head,.ac-cal-col .sx-tl-bar,.ac-cal-col .sx-tl-next,.ac-cal-col .sx-cal-side,.ac-cal-col .sx-cal-leg{display:none}
-.ac-cal-col .sx-tl-main{display:block;height:100%;margin:0}
-.ac-cal-col .sx-cal{display:block;height:100%;padding:clamp(10px,1.15vw,24px);border:0;border-radius:var(--ac-r);background:var(--ac-cardg);box-shadow:0 0 0 1px rgba(120,84,40,.09),0 26px 38px -28px rgba(70,46,18,.55)}
+.ac-cal-col .sx-tl-main{display:block;height:auto;margin:0}
+.ac-cal-col .sx-cal{display:block;height:auto;padding:clamp(10px,1.15vw,24px);border:0;border-radius:var(--ac-r);background:var(--ac-cardg);box-shadow:0 0 0 1px rgba(120,84,40,.09),0 26px 38px -28px rgba(70,46,18,.55)}
 .ac-cal-col .sx-cal-h{display:flex;align-items:center;gap:2px;margin-bottom:clamp(8px,1vw,20px)}
 .ac-cal-col .sx-cal-m{order:-1;flex:1;margin:0;text-align:left;font:700 var(--f-s)/1 var(--sans);letter-spacing:0;color:var(--ax-ink);white-space:nowrap}
 .ac-cal-col .sx-cal-m small{font:inherit;letter-spacing:0;color:inherit}
