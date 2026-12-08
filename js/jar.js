@@ -162,12 +162,31 @@
     if (/intel|uhd|iris|hd graphics|vega|radeon|apple|ati\b|amd/i.test(g)) return 'integrated';
     return 'unknown';
   }
+  /* iOS / iPadOS: в Safari нет deviceMemory, тип видеокарты скрыт («Apple GPU» или пусто), hardwareConcurrency бывает урезан, а вкладку система убивает по памяти (см. защиту от цикла падений выше). iPad в режиме «сайт для компьютера» называет себя Mac (MacIntel) —
+     его выдаёт только сенсорный экран (maxTouchPoints > 1). */
+  function isIOS(ua, platform, touch) { return /iPhone|iPad|iPod/.test(ua || '') || (platform === 'MacIntel' && touch > 1); }
+  /* КЛАСС ТЕЛЕФОНА (PERFORMANCE-V2, телефоны): строится от памяти и надёжности, а не от скорости. Память iPhone неизвестна, поэтому по умолчанию — консервативный mid; «low» — старые экраны (iPhone ≤ 8 с 2–3 ГБ: длинная сторона ≤ 736 пикселей) и ≤ 2 потока;
+     «high» автоматически только там, где память сообщается и велика (Android Chrome: deviceMemory ≥ 6 и ≥ 6 потоков); iPhone «high» только по ?tier=high. После сбоя вкладки (A.lite) — low. */
+  function phoneClass(inp, ios) {
+    const sw = inp.sw || 0, sh = inp.sh || 0, maxS = Math.max(sw, sh), cores = inp.cores || 0, mem = inp.mem || null;
+    if (inp.lite) return ['low', 'после сбоя вкладки'];
+    if (ios) {
+      if (cores && cores <= 2) return ['low', 'iOS, ≤ 2 потока'];
+      if (maxS && maxS <= 736) return ['low', 'iOS, экран ≤ 736 px (iPhone ≤ 8: 2–3 ГБ)'];
+      return ['mid', 'iOS: память неизвестна — осторожно'];
+    }
+    if (mem !== null) { if (mem <= 3) return ['low', 'память ≤ 3 ГБ']; if (mem >= 6 && (!cores || cores >= 6)) return ['high', 'память ≥ 6 ГБ, ≥ 6 потоков']; return ['mid', 'память ' + mem + ' ГБ']; }
+    if (cores && cores <= 4) return ['low', 'память неизвестна, ≤ 4 потока'];
+    return ['mid', 'память неизвестна'];
+  }
   function deviceProfile(inp) {
     const why = [], q = /[?&]tier=(high|mid|low)\b/.exec(inp.search || ''), cores = inp.cores || 4, mem = inp.mem || null, gpu = inp.gpu || '';
+    const ios = isIOS(inp.ua, inp.platform, inp.touch);
     const kind = gpuKind(gpu), cpu = cores <= 4 ? 'weak' : cores < 8 ? 'mid' : 'strong';
     let tier = 'high', forced = false;
     if (q) { tier = q[1]; forced = true; why.push('?tier'); }
-    else if (inp.phone) why.push('телефон');          // телефон идёт своим профилем (PHONE / портретный кадр), класс устройства его не меняет
+    else if (inp.phone) why.push('телефон');          // телефон идёт своим профилем (PHONE / портретный кадр): класс tier ему не нужен, свой класс — pclass (ниже)
+    else if (ios) { tier = 'mid'; why.push('iPadOS: память неизвестна — класс mid'); }          // iPad: канвас и окно как у mid, пока не доказано обратное (?tier=high)
     else {
       const soft = kind === 'software', weakIntel = /intel/i.test(gpu) && /hd graphics|uhd/i.test(gpu), igpu = /intel|vega|radeon\(tm\) graphics|mali|adreno|powervr/i.test(gpu) && !/rtx|gtx|arc a|radeon (rx|pro)/i.test(gpu);
       why.push('cores' + cores, 'mem' + (mem || '?'), gpu.slice(0, 40) || 'gpu?');
@@ -178,16 +197,20 @@
     let vramMB = kind === 'discrete' ? (mem !== null && mem >= 8 && cores >= 6 ? 1100 : 500) : kind === 'integrated' ? (mem !== null && mem >= 8 ? 380 : 260) : 260;
     if (forced && tier === 'high') vramMB = (mem || 4) >= 8 ? 1100 : 500;          // ?tier=high — проверка режима «все кадры» на любом компьютере (как раньше: при памяти ≥ 8 ГБ)
     if (tier !== 'high' && vramMB > 500) vramMB = 500;                                    // класс mid/low никогда не держит все кадры
-    return {tier, forced, cpu, cores, gpuKind: kind, gpu, mem, vramMB, rich: tier === 'high' && vramMB >= 1000 && !inp.noRich, why};
+    let pclass, pwhy = '';
+    if (forced) { pclass = tier; pwhy = '?tier'; }
+    else if (inp.phone || ios) { const r = phoneClass(inp, ios); pclass = r[0]; pwhy = r[1]; }
+    else pclass = tier;                                                                   // узкое окно на компьютере берёт телефонные наборы кадров: класс как у компьютера
+    return {tier, forced, cpu, cores, gpuKind: kind, gpu, mem, vramMB, rich: tier === 'high' && vramMB >= 1000 && !inp.noRich, ios, phone: !!inp.phone, pclass, pwhy, why};
   }
   A.deviceProfile = deviceProfile;          // чистая функция: для проверок (tools/check-perf-v2.js) и разбора
   const DEV = (() => {
     const phone = (() => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 520; } catch (e) { return false; } })();
-    try { return deviceProfile({search: location.search, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, gpu: glProbe().gpu, phone, noRich: phone && !/[?&]tier=high\b/.test(location.search)}); }          // телефон: мобильная графика не бывает «мощной» (раньше флагман с 8 ГБ получал все 49 ключей в видеопамяти — страницы убивались iOS/Android по памяти)
-    catch (e) { return {tier: 'high', forced: false, cpu: 'mid', cores: 4, gpuKind: 'unknown', gpu: '', mem: null, vramMB: 260, rich: false, why: ['ошибка определения']}; }
+    try { return deviceProfile({search: location.search, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, gpu: glProbe().gpu, phone, ua: navigator.userAgent, platform: navigator.platform, touch: navigator.maxTouchPoints, sw: screen.width, sh: screen.height, dpr: window.devicePixelRatio, lite: !!A.lite, noRich: (phone || isIOS(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)) && !/[?&]tier=high\b/.test(location.search)}); }          // телефон: мобильная графика не бывает «мощной» (раньше флагман с 8 ГБ получал все 49 ключей в видеопамяти — страницы убивались iOS/Android по памяти)
+    catch (e) { return {tier: 'high', forced: false, cpu: 'mid', cores: 4, gpuKind: 'unknown', gpu: '', mem: null, vramMB: 260, rich: false, ios: false, phone: false, pclass: 'mid', pwhy: 'ошибка определения', why: ['ошибка определения']}; }
   })();
   const TIER = DEV.tier, TIER_WHY = DEV.why;
-  A.tier = TIER; A.device = DEV; if (A.bc) A.bc('tier', TIER + ' ' + TIER_WHY.join(' ') + ' | ' + DEV.gpuKind + ' vram' + DEV.vramMB + (DEV.rich ? ' ALLRES' : ' окно'));
+  A.tier = TIER; A.device = DEV; if (A.bc) A.bc('tier', TIER + ' ' + TIER_WHY.join(' ') + ' | ' + DEV.gpuKind + ' vram' + DEV.vramMB + (DEV.rich ? ' ALLRES' : ' окно') + (DEV.phone || DEV.ios ? ' | ' + (DEV.ios ? 'iOS ' : '') + 'телефон/планшет: класс ' + DEV.pclass + ' (' + DEV.pwhy + ')' : ''));
   const WEAK = TIER !== 'high';             // ПК и ноутбуки класса mid/low
   /* ЧАСТОТА ЭКРАНА. Цель регулятора нагрузки — кадр 16,7 мс (60 к/с) и на 60 Гц, и на 144 Гц. Раньше, если «лучший» кадр движка был ≥ 28 мс, цель молча становилась 33 мс (будто экран 30 Гц): слабый ноутбук, тянущий 25–35 к/с,
      считался «в норме», и холст не снижался (в замере с замедлением процессора ×6 регулятор не срабатывал совсем). Теперь экран 30 Гц признаётся (A.dispSlow), только если три замера по 40 кадров requestAnimationFrame
@@ -230,18 +253,24 @@
                    (больше — копятся ImageBitmap и память);
        res       — стартовый масштаб холста, который включается с началом движения (в покое холст по-прежнему полный: restoreQ возвращает 1,0); edge — шаги уточнения кромок (1 — сразу 7);
        govSlow   — сколько подряд медленных кадров движения нужно регулятору нагрузки, чтобы шагнуть ниже (раньше везде 24 — на слабом ноутбуке это ≈ 1,5 с рывков до первой реакции).
-     ?perf=lanes:6,dec:2,low:1,pre:3,upq:4,res:0.85,gov:12 — переопределение для замеров (только для текущего профиля). */
+     ?perf=lanes:6,dec:2,low:1,pre:3,upq:4,res:0.85,gov:12 — переопределение для замеров (только для текущего профиля; телефон дополнительно hwin / fwin — окна героя и пролёта, px — пикселей холста, stride — копии через N ключей). */
   const CFG = {
     pc: {high: {lanes: 8, decoders: 3, lowDec: 2, preload: 4, upq: 6, res: 1, edge: 0, govSlow: 24},
          mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 3, upq: 3, res: 0.9, edge: 0, govSlow: 16},
          low:  {lanes: 4, decoders: 1, lowDec: 1, preload: 2, upq: 2, res: 0.82, edge: 1, govSlow: 12}},
-    phone: {lanes: 8, decoders: 2, lowDec: 1, preload: 4, upq: 2, res: 1, edge: 0, govSlow: 12},          // телефон — как было (LANES[1] = 8, DECODERS_P = 2): класс устройства его не меняет
+    /* ТЕЛЕФОНЫ И ПЛАНШЕТЫ (портретный набор кадров). Класс — DEV.pclass (deviceProfile → phoneClass): от памяти и надёжности, не от скорости (iOS убивает вкладку по памяти; у iPhone память неизвестна → по умолчанию mid).
+       Раньше для всех телефонов: 8 запросов, 2 разворачивания, холст ≤ 1,0 млн пикселей, окно героя ±3 и пролёта ±8. Теперь:
+       heroWin / flyWin — окно полных ключей героя / пролёта в видеопамяти (по обе стороны от положения); px — бюджет пикселей холста (итог при любом DPR: на DPR 3 канвас = px, а не экран × 9);
+       stride — уменьшенные копии героя через столько ключей (3 — реже: меньше видеопамяти). Регулятор нагрузки на телефоне выключен (GOV_PHONE), поэтому снижение разрешения — статическое, по классу (px), без скачков в движении; после сбоя вкладки (A.lite) значения ещё ниже. */
+    ph: {high: {lanes: 6, decoders: 2, lowDec: 1, preload: 3, upq: 2, heroWin: 3, flyWin: 8, px: 1.0e6, stride: 2, res: 1, edge: 0, govSlow: 12},
+         mid:  {lanes: 4, decoders: 2, lowDec: 1, preload: 2, upq: 2, heroWin: 3, flyWin: 6, px: 0.9e6, stride: 2, res: 1, edge: 0, govSlow: 12},
+         low:  {lanes: 3, decoders: 1, lowDec: 1, preload: 2, upq: 1, heroWin: 2, flyWin: 4, px: 0.75e6, stride: 3, res: 1, edge: 0, govSlow: 12}},
     grow: {start: 3, step: 4, everyMs: 220}                                                                // пролёт после активации: окно ключей в видеопамяти растёт от ±3 шагами по 4 (раз в 220 мс простоя), а не заливается разом
   };
   (function () { const m = /[?&]perf=([\w:.,]+)/.exec(location.search); if (!m) return; const o = {}; m[1].split(',').forEach(kv => { const a = kv.split(':'); o[a[0]] = parseFloat(a[1]); });
-    const set = (c, k, n) => { if (isFinite(o[n])) c[k] = o[n]; }; [CFG.pc[TIER], CFG.phone].forEach(c => { set(c, 'lanes', 'lanes'); set(c, 'decoders', 'dec'); set(c, 'lowDec', 'low'); set(c, 'preload', 'pre'); set(c, 'upq', 'upq'); set(c, 'res', 'res'); set(c, 'govSlow', 'gov'); }); })();
-  const PROF = portrait => portrait ? CFG.phone : CFG.pc[TIER];
-  const RES = [TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 5, A.lite ? 1 : 3];         // сколько ключевых кадров по обе стороны от положения держим в видеопамяти: [компьютер, телефон]
+    const set = (c, k, n) => { if (isFinite(o[n])) c[k] = o[n]; }; [CFG.pc[TIER], CFG.ph[DEV.pclass || 'mid']].forEach(c => { set(c, 'heroWin', 'hwin'); set(c, 'flyWin', 'fwin'); set(c, 'px', 'px'); set(c, 'stride', 'stride'); set(c, 'lanes', 'lanes'); set(c, 'decoders', 'dec'); set(c, 'lowDec', 'low'); set(c, 'preload', 'pre'); set(c, 'upq', 'upq'); set(c, 'res', 'res'); set(c, 'govSlow', 'gov'); }); })();
+  const PROF = portrait => portrait ? CFG.ph[DEV.pclass || 'mid'] : CFG.pc[TIER];
+  const RES = [TIER === 'low' ? 3 : TIER === 'mid' ? 4 : 5, A.lite ? 1 : CFG.ph[DEV.pclass || 'mid'].heroWin];         // сколько ключевых кадров по обе стороны от положения держим в видеопамяти: [компьютер, телефон]
   const K1 = 12;                              // телефон, пролёт: столько первых ключей грузится и во время прокрутки героя, остальные — в паузах (и сразу, как читалка входит в сцену)
   /* уменьшенные копии всех кадров (всегда в видеопамяти; во взмах картинка идёт по ним): ширина цвета, высота цвета, ширина и высота глубины (0 — глубина в натуральном размере: тогда полный кадр берёт её же и держит только цвет), ширина спрайта баночки.
      Они должны быть почти неотличимы от полных кадров (мелкие копии давали «мыло» и ступеньки на кромках): на мощных устройствах (≥ 8 ГБ памяти) цвет 1280×720 и глубина целиком (≈ 350 МБ), иначе 960×540 и глубина 640×360 (≈ 180 МБ); телефон — 450×800 / 540×960 */
@@ -448,7 +477,7 @@
       }).catch(() => { if (g === gen) { (sprite ? lowJDone : lowDone)[k] = 2; lowBusy[bi] = 0; } }).then(() => { decL--; pumpDecode(); });
     }
     /* копии (lows) на телефоне — через ключ (в облегчённом режиме через два): в движении картинка идёт по ним, а между соседними копиями кадры перепроецируются (plan: разрыв до 3 ключей допустим); память копий вдвое меньше */
-    const lowStride = () => (isPortrait() && !RICH) ? (A.lite ? 3 : 2) : (WEAK ? 2 : 1);          // слабый ПК/ноутбук: копии через ключ, как на телефоне (вдвое меньше заливки в видеопамять на первом заходе)
+    const lowStride = () => (isPortrait() && !RICH) ? (A.lite ? 3 : PROF(true).stride) : (WEAK ? 2 : 1);          // слабый ПК/ноутбук: копии через ключ, как на телефоне (вдвое меньше заливки в видеопамять на первом заходе)
     const lowWanted = k => { const st = lowStride(); return st === 1 || k % st === 0 || k === NH - 1; };
     let lowTgtS = 0, lowTgtV = NH;
     const lowTgt = () => { const st = lowStride(); if (st !== lowTgtS) { lowTgtS = st; lowTgtV = 0; for (let k = 0; k < NH; k++) if (lowWanted(k)) lowTgtV++; } return lowTgtV; };
@@ -497,7 +526,7 @@
 
     /* развёртывание файлов в текстуры: нужные кадры рядом с положением, дальние выгружаем */
     const UPQ_MAX = () => PROF(isPortrait()).upq;         // не больше стольких развёрнутых кадров ждут загрузки в видеопамять: дальше новые не разворачиваем (иначе на быстром телефоне очередь растёт до сотен МБ)
-    const winR = () => { if (!isPortrait()) return RES[0]; return FLY ? (A.lite ? 3 : 8) : RES[1]; };          // сколько полных ключей по обе стороны от положения держим в видеопамяти
+    const winR = () => { if (!isPortrait()) return RES[0]; return FLY ? (A.lite ? 3 : PROF(true).flyWin) : RES[1]; };          // сколько полных ключей по обе стороны от положения держим в видеопамяти
     function pumpDecode() {
       if (dead || !hall || trimmed) return;
       pumpLows();
@@ -577,7 +606,7 @@
     function sizeCanvas() {
       const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight;
       /* пикселей на холсте — не больше, чем в самом кадре (1920×1080 ≈ 2,1 млн): больше деталей на экране всё равно не появится; при слабом устройстве регулятор нагрузки снижает ещё (resScale) */
-      const dpr = Math.min(window.devicePixelRatio || 1, 2), s = Math.min(dpr, Math.sqrt((isPortrait() || PHONE ? (A.lite ? 7e5 : 1.0e6) : (A.lite ? Math.min(TIER_PX[TIER], 1.1e6) : TIER_PX[TIER])) / Math.max(1, w * h))) * resScale;          // телефон: ≈ 1,2 млн пикселей — слабые видеокарты не тянут больше; сетка реже, кромки решаются поточечно (jar-gl.js)
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), s = Math.min(dpr, Math.sqrt((isPortrait() || PHONE ? (A.lite ? 7e5 : PROF(true).px) : (A.lite ? Math.min(TIER_PX[TIER], 1.1e6) : TIER_PX[TIER])) / Math.max(1, w * h))) * resScale;          // телефон: ≈ 1,2 млн пикселей — слабые видеокарты не тянут больше; сетка реже, кромки решаются поточечно (jar-gl.js)
       const nw = trimmed && !FLY ? 2 : Math.round(w * s), nh = trimmed && !FLY ? 2 : Math.round(h * s);          // герой погас — его холст не держим в полном размере
       if (nw > 8) WF = nw;                                                              // ширина «живого» холста (когда герой погас, он 2×2): по ней выбирается размер разворачиваемых кадров
       if (hall && (nw !== W || nh !== H)) { W = nw; H = nh; hall.setSize(W, H); }

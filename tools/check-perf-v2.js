@@ -33,7 +33,8 @@ const INIT = `(() => {
   const srv = await start(ROOT, 8161);
   const b = await pw.chromium.launch({args: [...srv.args, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
   const open = async (q, o = {}) => {
-    const ctx = await b.newContext({viewport: o.phone ? {width: 390, height: 844} : {width: 1280, height: 720}, locale: 'ru-RU', ignoreHTTPSErrors: true, isMobile: !!o.phone, hasTouch: !!o.phone, deviceScaleFactor: o.phone ? 2 : 1});
+    const dsc = o.device ? Object.assign({}, pw.devices[o.device]) : null; if (dsc) delete dsc.defaultBrowserType;          // iPhone-дескрипторы Playwright: UA, экран, DPR 3, касания (WebKit здесь нет — это эмуляция в Chromium)
+    const ctx = await b.newContext(dsc ? Object.assign(dsc, {locale: 'ru-RU', ignoreHTTPSErrors: true}) : {viewport: o.phone ? {width: 390, height: 844} : {width: 1280, height: 720}, locale: 'ru-RU', ignoreHTTPSErrors: true, isMobile: !!o.phone, hasTouch: !!o.phone, deviceScaleFactor: o.phone ? 2 : 1});
     await ctx.addInitScript(INIT); if (o.init) await ctx.addInitScript(o.init);
     const p = await ctx.newPage(), errs = []; p._errs = errs; p._ctx = ctx;
     p.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200))); p.on('console', m => { if (m.type() === 'error' && !/fonts\.|Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 200)); });
@@ -78,6 +79,34 @@ const INIT = `(() => {
       const r = await p.evaluate(i => { const d = window.Astreya.deviceProfile(Object.assign({search: ''}, i, {noRich: !!i.phone && !/tier=high/.test(i.search || '')})); return {tier: d.tier, rich: d.rich, gpuKind: d.gpuKind, vramMB: d.vramMB}; }, inp);
       t(Object.entries(exp).every(([k, v]) => r[k] === v), 'профиль: ' + name, r);
     }
+    /* телефоны, iPhone/iPad, Android (PERFORMANCE-V2, телефоны): класс по памяти и надёжности; iOS распознаётся по UA и по «iPad под видом Mac» */
+    const UA_IP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', UA_IPAD_DESK = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15', UA_AND = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36', UA_CRIOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0 Mobile/15E148 Safari/604.1';
+    const IP = {ua: UA_IP, platform: 'iPhone', touch: 5, phone: true, gpu: 'Apple GPU', mem: 0};
+    const PC = [
+      ['iPhone 15 (393×852, 6 потоков, память неизвестна) → mid', Object.assign({}, IP, {sw: 393, sh: 852, cores: 6}), {ios: true, pclass: 'mid', rich: false, gpuKind: 'mobile'}],
+      ['iPhone 12 mini (375×812) → mid', Object.assign({}, IP, {sw: 375, sh: 812, cores: 6}), {ios: true, pclass: 'mid'}],
+      ['iPhone 8 / SE (375×667) → low', Object.assign({}, IP, {sw: 375, sh: 667, cores: 2}), {ios: true, pclass: 'low'}],
+      ['iPhone 8 Plus (414×736) → low', Object.assign({}, IP, {sw: 414, sh: 736, cores: 4}), {ios: true, pclass: 'low'}],
+      ['iPhone с урезанным hardwareConcurrency = 2 → low', Object.assign({}, IP, {sw: 393, sh: 852, cores: 2}), {pclass: 'low'}],
+      ['Chrome на iPhone (CriOS) — тоже iOS', Object.assign({}, IP, {ua: UA_CRIOS, sw: 393, sh: 852, cores: 6}), {ios: true, pclass: 'mid'}],
+      ['iPhone после сбоя вкладки (A.lite) → low', Object.assign({}, IP, {sw: 393, sh: 852, cores: 6, lite: true}), {pclass: 'low'}],
+      ['iPhone ?tier=high → high (принудительно)', Object.assign({}, IP, {sw: 393, sh: 852, cores: 6, search: '?tier=high'}), {pclass: 'high'}],
+      ['iPhone ?tier=low → low', Object.assign({}, IP, {sw: 393, sh: 852, cores: 6, search: '?tier=low'}), {pclass: 'low'}],
+      ['iPad «как Mac» (UA Macintosh, MacIntel, касания) → iOS, класс mid, не мощный', {ua: UA_IPAD_DESK, platform: 'MacIntel', touch: 5, phone: false, sw: 820, sh: 1180, cores: 8, mem: 0, gpu: 'Apple GPU'}, {ios: true, tier: 'mid', pclass: 'mid', rich: false}],
+      ['Mac (Safari, без касаний) — не iOS', {ua: UA_IPAD_DESK, platform: 'MacIntel', touch: 0, phone: false, sw: 1440, sh: 900, cores: 8, mem: 0, gpu: 'Apple M1'}, {ios: false, tier: 'high', rich: false}],
+      ['Android Pixel, 8 ГБ, 8 потоков → high', {ua: UA_AND, platform: 'Linux armv81', touch: 5, phone: true, sw: 412, sh: 915, cores: 8, mem: 8, gpu: 'Mali-G715'}, {ios: false, pclass: 'high', rich: false}],
+      ['Android, 4 ГБ → mid', {ua: UA_AND, platform: 'Linux armv81', touch: 5, phone: true, sw: 412, sh: 915, cores: 8, mem: 4, gpu: 'Adreno'}, {pclass: 'mid'}],
+      ['Android, 2 ГБ → low', {ua: UA_AND, platform: 'Linux armv81', touch: 5, phone: true, sw: 360, sh: 800, cores: 8, mem: 2, gpu: 'Mali'}, {pclass: 'low'}],
+      ['Android, память неизвестна, 8 потоков → mid', {ua: UA_AND, platform: 'Linux armv81', touch: 5, phone: true, sw: 412, sh: 915, cores: 8, mem: 0, gpu: ''}, {pclass: 'mid'}],
+      ['Android, память неизвестна, 4 потока → low', {ua: UA_AND, platform: 'Linux armv81', touch: 5, phone: true, sw: 412, sh: 915, cores: 4, mem: 0, gpu: ''}, {pclass: 'low'}],
+      ['ПК (RTX 3060) — класс телефонных наборов берёт от tier', {ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124', platform: 'Win32', touch: 0, phone: false, sw: 1920, sh: 1080, cores: 12, mem: 8, gpu: 'NVIDIA GeForce RTX 3060'}, {ios: false, pclass: 'high', rich: true}]
+    ];
+    const p2 = await open('tier=low&diag=1'); await wf(p2, () => window.Astreya && window.Astreya.deviceProfile, null, 60000);
+    for (const [name, inp, exp] of PC) {
+      const r = await p2.evaluate(i => { const d = window.Astreya.deviceProfile(Object.assign({search: ''}, i, {noRich: (!!i.phone || /iPhone|iPad/.test(i.ua || '')) && !/tier=high/.test(i.search || '')})); return {tier: d.tier, rich: d.rich, gpuKind: d.gpuKind, ios: d.ios, pclass: d.pclass, why: d.pwhy}; }, inp);
+      t(Object.entries(exp).every(([k, v]) => r[k] === v), 'телефон/iOS: ' + name, r);
+    }
+    await p2._ctx.close();
     await p._ctx.close();
   }
 
@@ -222,6 +251,33 @@ const INIT = `(() => {
     t(r.prep.gl, 'телефон: на 50 % пути пролёт подготовлен', r.prep);
     t(p._errs.length === 0, 'телефон: ошибок в консоли нет', p._errs);
     await p._ctx.close();
+  }
+
+  {
+    /* iPhone (ЭМУЛЯЦИЯ в Chromium: дескриптор iPhone 15 из Playwright — UA, экран 393×852, DPR 3, касания; признаки Safari подменены: нет deviceMemory, видеокарта «Apple GPU», нет requestIdleCallback). Настоящего iPhone и WebKit здесь нет */
+    const SAFARI = `Object.defineProperty(navigator, 'deviceMemory', {get: () => undefined}); Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 6}); Object.defineProperty(navigator, 'platform', {get: () => 'iPhone'});
+      for (const G of [WebGL2RenderingContext, WebGLRenderingContext]) { const gp = G.prototype.getParameter; G.prototype.getParameter = function (q) { return q === 0x9246 ? 'Apple GPU' : gp.apply(this, arguments); }; }
+      window.requestIdleCallback = undefined; window.cancelIdleCallback = undefined;`;
+    const info = p => p.evaluate(() => { const A = window.Astreya, d = A.device, cv = document.querySelector('#arch-story .js-cv'); return {ios: d.ios, pclass: d.pclass, why: d.pwhy, rich: d.rich, mem: d.mem, kind: d.gpuKind, ric: typeof window.requestIdleCallback, dpr: window.devicePixelRatio, px: cv.width * cv.height, w: cv.width, h: cv.height}; });
+    const p = await open('diag=1', {device: 'iPhone 15', init: SAFARI}); await heroDrawn(p); await p.waitForTimeout(3500);
+    const st = await info(p), g0 = await gates(p), c0 = await pf(p);
+    t(st.ios && st.pclass === 'mid' && !st.rich && st.mem === null && st.kind === 'mobile' && st.ric === 'undefined', 'iPhone (эмуляция): iOS распознан, память неизвестна, видеокарта «мобильная», requestIdleCallback нет → класс mid, не «мощный»', st);
+    t(st.dpr === 3 && st.px <= 0.9e6 * 1.03 && st.px >= 0.6e6, 'iPhone, DPR 3: канвас героя ' + st.w + '×' + st.h + ' = ' + (st.px / 1e6).toFixed(2) + ' млн пикселей — в бюджете класса (0,9 млн), а не экран × 9 (≈ 3 млн)', st);
+    t(g0 && g0.gl === false && !c0.ctx.some(c => c[1] === 'fly') && !c0.prog.fly, 'iPhone: после загрузки второй движок не запущен (ни контекста, ни шейдеров)', {g0});
+    const dataOn = await wf(p, () => { const f = window.Astreya.jar.fly; return !!(f && f.gates && f.gates().data); }, null, 60000);
+    t(dataOn, 'iPhone: без requestIdleCallback диспетчер всё равно доходит до задач (запасной механизм): данные пролёта предзагружаются без WebGL');
+    const c1 = await pf(p);
+    t(!c1.ctx.some(c => c[1] === 'fly') && !(c1.tex.fly > 0), 'iPhone: предзагрузка не создаёт контекст и текстуры пролёта', c1);
+    const bx = await box(p); await scrollTo(p, Math.round(bx.top * 0.5), 900); await p.waitForTimeout(3000);
+    const r = await rs(p);
+    t(r.prep.gl && r.prep.log.some(e => e.stage === 'графика') && !p._errs.length, 'iPhone: на 50 % пути пролёт подготовлен по положению, ошибок нет', {log: r.prep.log.map(e => e.stage + ':' + e.why), errs: p._errs});
+    await p._ctx.close();
+    for (const [q, name, max, cls] of [['diag=1&tier=low', 'iPhone ?tier=low', 0.76e6, 'low'], ['diag=1&perf=px:600000', 'iPhone ?perf=px:600000', 0.62e6, 'mid'], ['diag=1&lite=1', 'iPhone после сбоя (?lite=1)', 0.72e6, 'low']]) {
+      const pp = await open(q, {device: 'iPhone 15', init: SAFARI}); await heroDrawn(pp);
+      const s2 = await info(pp);
+      t(s2.pclass === cls && s2.px <= max * 1.03, name + ': класс ' + cls + ', канвас ' + (s2.px / 1e6).toFixed(2) + ' млн пикселей ≤ ' + (max / 1e6).toFixed(2), s2);
+      await pp._ctx.close();
+    }
   }
 
   await b.close(); srv.close();
