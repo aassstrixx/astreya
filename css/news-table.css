@@ -28,22 +28,22 @@
 .np .np-wg{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;transform:translate3d(var(--wg-dx,0px),var(--wall-y),calc(var(--tbl-h) * -1))}
 .np .nr-f{position:absolute;left:0;top:0;display:block;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;pointer-events:none}
 .np .nr-pl{background-size:100% 100%;background-repeat:no-repeat}                       /* грани постамента: запечённый рендер (травертин, фаски, тени) */
-.np .nr-ps{background-image:url(../assets/news/plinth-s.webp?v=9b270a6e)}.np .nr-pw{background-image:url(../assets/news/plinth-w.webp?v=9b270a6e)}.np .nr-pt{background-image:url(../assets/news/plinth-t.webp?v=9b270a6e)}
+.np .nr-ps{background-image:url(../assets/news/plinth-s.webp?v=baa1c1fb)}.np .nr-pw{background-image:url(../assets/news/plinth-w.webp?v=baa1c1fb)}.np .nr-pt{background-image:url(../assets/news/plinth-t.webp?v=baa1c1fb)}
 .np .np-pv{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;pointer-events:none;transform:translate3d(0,var(--py,0px),var(--pz,0px)) rotateX(calc(var(--r0,48deg) - var(--rx,54deg)))}      /* поворот вокруг линии основания: угол карточки к камере не меняется */
 .np .np-pvm{position:absolute;left:0;top:0;width:2px;height:2px;margin:-1px 0 0 -1px;visibility:hidden}
 .np .nr-sc{max-width:none;max-height:none}                                            /* общее правило img{max-width:100%} сжало бы кадр до ширины группы (0) */
-.np .nr-fs{background:url(../assets/news/plinth-floor.webp?v=9b270a6e) 0 0/100% 100% no-repeat}      /* тень постамента на полу (RGBA) */
-@media (max-width:860px){.np{--wg-dx:-340px;--wall-w:2200px;--wall-h:1400px}.np .nr-ps{background-image:url(../assets/news/plinth-s-m.webp?v=9b270a6e)}.np .nr-pw{background-image:url(../assets/news/plinth-w-m.webp?v=9b270a6e)}.np .nr-pt{background-image:url(../assets/news/plinth-t-m.webp?v=9b270a6e)}}      /* телефон: узкая стена, облегчённые грани; верхние листья ветки ушли бы под кнопки шапки — не показываем */
+.np .nr-fs{background:url(../assets/news/plinth-floor.webp?v=baa1c1fb) 0 0/100% 100% no-repeat}      /* тень постамента на полу (RGBA) */
+@media (max-width:860px){.np{--wg-dx:-340px;--wall-w:2200px;--wall-h:1400px}.np .nr-ps{background-image:url(../assets/news/plinth-s-m.webp?v=baa1c1fb)}.np .nr-pw{background-image:url(../assets/news/plinth-w-m.webp?v=baa1c1fb)}.np .nr-pt{background-image:url(../assets/news/plinth-t-m.webp?v=baa1c1fb)}}      /* телефон: узкая стена, облегчённые грани; верхние листья ветки ушли бы под кнопки шапки — не показываем */
 /* очень широкое окно (от 2300 px): плоскости пола и стены уже окна — по бокам они продолжаются зеркальными копиями (шов зеркальный, стык не виден); на обычных экранах эти слои не создаются и ничего не качают */
 /* стена уже окна от 1700 px (при 3600 px сцены край ±1800 у линии стена—пол виден на широком экране): по бокам — зеркальные копии (шов зеркальный, не виден) */
 @media (min-width:1700px){
-  .np .np-cam-bg::before,.np .np-cam-bg::after{content:"";position:absolute;left:50%;top:50%;width:var(--wall-w);height:var(--wall-h);margin:calc(var(--wall-h) * -1) 0 0 calc(var(--wall-w) * -.5);transform-origin:50% 100%;background:url(../assets/news/wall.webp?v=9b270a6e) 0 0/100% 100% no-repeat;pointer-events:none}
+  .np .np-cam-bg::before,.np .np-cam-bg::after{content:"";position:absolute;left:50%;top:50%;width:var(--wall-w);height:var(--wall-h);margin:calc(var(--wall-h) * -1) 0 0 calc(var(--wall-w) * -.5);transform-origin:50% 100%;background:url(../assets/news/wall.webp?v=baa1c1fb) 0 0/100% 100% no-repeat;pointer-events:none}
   .np .np-cam-bg::before{transform:translate3d(calc(var(--wall-w) * -1),var(--wall-y),calc(var(--tbl-h) * -1 - 4px)) rotateX(-90deg) scaleX(-1)}
   .np .np-cam-bg::after{transform:translate3d(var(--wall-w),var(--wall-y),calc(var(--tbl-h) * -1 - 4px)) rotateX(-90deg) scaleX(-1)}
 }
 @media (min-width:2300px){
   .np .np-table{overflow:visible;-webkit-clip-path:inset(0 -4800px 0 -4800px);clip-path:inset(0 -4800px 0 -4800px)}
-  .np .np-table::before,.np .np-table::after{content:"";position:absolute;top:calc(-1600px - var(--wall-y));width:4800px;height:3200px;background:url(../assets/news/floor.webp?v=9b270a6e) 0 0/100% 100% no-repeat;pointer-events:none}
+  .np .np-table::before,.np .np-table::after{content:"";position:absolute;top:calc(-1600px - var(--wall-y));width:4800px;height:3200px;background:url(../assets/news/floor.webp?v=baa1c1fb) 0 0/100% 100% no-repeat;pointer-events:none}
   .np .np-table::before{left:-4800px;transform:scaleX(-1)}.np .np-table::after{left:4800px;transform:scaleX(-1)}
 }
 
@@ -70,15 +70,15 @@
    у пола — мягкая контактная тень (.np-fc в камере пола). Колонна одинаково объёмна на любом устройстве: слабые устройства (np-lo, html.lite) облегчают только торец стекла. */
 .np .np-ped{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
 .np .np-ped b{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d}
-.np .np-cu{position:absolute;transform-origin:50% 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-image:url(../assets/news/ped.webp?v=9b270a6e);background-repeat:no-repeat;pointer-events:none}
+.np .np-cu{position:absolute;transform-origin:50% 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-image:url(../assets/news/ped.webp?v=baa1c1fb);background-repeat:no-repeat;pointer-events:none}
 .np .np-cu.ll{display:none}.np.np-lo .np-cu.lh,html.lite .np .np-cu.lh{display:none}.np.np-lo .np-cu.ll,html.lite .np .np-cu.ll{display:block}      /* слабое устройство — облегчённый набор граней (43 слоя вместо 67), объём тот же */
 .np .np-pcap,.np .np-ppl{position:absolute;background:0 0/100% 100% no-repeat}
-.np .np-pcap{left:-320px;top:-320px;width:640px;height:640px;transform:translateZ(-44.5px);background-image:url(../assets/news/leg-cap.webp?v=9b270a6e)}
-.np .np-ppl{left:-340px;top:-340px;width:680px;height:680px;transform:translateZ(-970px);background-image:url(../assets/news/leg-plinth.webp?v=9b270a6e)}
+.np .np-pcap{left:-320px;top:-320px;width:640px;height:640px;transform:translateZ(-44.5px);background-image:url(../assets/news/leg-cap.webp?v=baa1c1fb)}
+.np .np-ppl{left:-340px;top:-340px;width:680px;height:680px;transform:translateZ(-970px);background-image:url(../assets/news/leg-plinth.webp?v=baa1c1fb)}
 .np .np-fc{position:absolute;left:-620px;top:-620px;width:1240px;height:1240px;border-radius:50%;pointer-events:none;transform:translateZ(calc(var(--tbl-h) * -1 + 1px));background:radial-gradient(closest-side at 54% 48%,rgba(38,28,14,.62) 0,rgba(38,28,14,.46) 30%,rgba(38,28,14,.20) 58%,rgba(38,28,14,.06) 82%,transparent 100%)}      /* контактная тень колонны на полу */
 /* телефон и планшет: крона растения доходит до заголовка — заголовок и подпись окружены мягким светлым ореолом (читаются на любой листве) */
 @media (max-width:860px){.np .np-title,.np .np-title h1,.np .np-eyebrow{text-shadow:0 0 6px rgba(244,236,220,.95),0 0 16px rgba(244,236,220,.9),0 0 30px rgba(244,236,220,.7)}}
-@media (max-width:860px){.np .np-cu{background-image:url(../assets/news/ped-m.webp?v=9b270a6e)}}
+@media (max-width:860px){.np .np-cu{background-image:url(../assets/news/ped-m.webp?v=baa1c1fb)}}
 /* стекло: прозрачный диск R 700 — окно отражается мягкой светлой полосой у левого-верхнего края (с переплётом), зеленоватая толща, светлая кромка-фаска по окружности */
 .np .np-gl{position:absolute;left:-700px;top:-700px;width:1400px;height:1400px;border-radius:50%;transform:translateZ(-4px);
   background:linear-gradient(112deg,transparent 14%,rgba(255,255,255,.26) 22%,rgba(255,255,255,.07) 38%,transparent 46%),linear-gradient(90deg,transparent 29%,rgba(120,150,138,.20) 29.4%,transparent 30%),radial-gradient(circle closest-side,rgba(130,176,152,.08) 97%,rgba(210,236,222,.0) 100%);
@@ -106,8 +106,8 @@
    разворот — 2140×1590 px, левый верх (−640; −460) (left −1,28·pw, top −0,6805·ph, width 4,28·pw, height 2,352·ph). Тень смещена вправо-вниз на ≈ (+800; +520) px при --pw = 500. */
 .np .np-shd{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transform:translateZ(calc(var(--tbl-h) * -1 + 1px));background:0 0/100% 100% no-repeat;transition:opacity .55s ease}
 .np .np-shd.is-on{opacity:1}
-.np .np-shd-c{left:calc(var(--pw) * -.368);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 3.36);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-closed.webp?v=9b270a6e)}
-.np .np-shd-o{left:calc(var(--pw) * -.888);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 4.28);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-open.webp?v=9b270a6e)}
+.np .np-shd-c{left:calc(var(--pw) * -.368);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 3.36);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-closed.webp?v=baa1c1fb)}
+.np .np-shd-o{left:calc(var(--pw) * -.888);top:calc(var(--ph) * -.4925);width:calc(var(--pw) * 4.28);height:calc(var(--ph) * 2.352);background-image:url(../assets/news/news-shadow-open.webp?v=baa1c1fb)}
 
 /* ---------- газета на стекле ---------- */
 /* ОДИН слой под газетой (.np-book::before; второй псевдо-слой дороже: каждый — отдельная 3D-плоскость, ~5 мс на кадр листания при замедлении CPU ×4):

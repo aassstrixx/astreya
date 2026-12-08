@@ -245,7 +245,7 @@
     /* камера: наклон, приближение и сдвиг ведёт прокрутка. Сцена разложена на камеры-двойники с теми же переменными (.np-cam: пол, стена и вещи, колонна, стекло, газета) — отдельные 3D-контексты в порядке рисования: пол < стена и вещи (стоят на полу) < колонна < стекло < газета.
        Плоскости разных групп не пересекаются при сортировке по глубине (в Chrome пересечение у кромки пола стирало кусок пола, а сотня пересекающихся плоскостей в одном контексте делала кадр в разы дороже); проекция у всех одна и та же при любом положении камеры */
     const STAND_P = .55;                                                                 // «стойка» (постамент и предметы на нём) замирает на этом положении входа и остаётся в кадре, пока газета встаёт плашмя (иначе она уезжала за верх окна)
-    const standEls = cams.filter(c => c.classList.contains('np-cam-ped') || c.classList.contains('np-cam-sc')), flowEls = cams.filter(c => standEls.indexOf(c) < 0);
+    const standEls = cams.filter(c => c.classList.contains('np-cam-ped') || c.classList.contains('np-cam-sc') || c.classList.contains('np-cam-pl')), flowEls = cams.filter(c => standEls.indexOf(c) < 0);
     const setOn = (L, k, v) => L.forEach(c => c.style.setProperty(k, v)), clrOn = (L, k) => L.forEach(c => c.style.removeProperty(k)), clsOn = (L, a, b) => L.forEach(c => { c.classList.add(a); c.classList.remove(b); });
     const camVars = (L, q) => { setOn(L, '--rx', lerp(54, 0, q).toFixed(2) + 'deg'); setOn(L, '--tz', lerp(-170, 0, q).toFixed(1) + 'px'); setOn(L, '--ty', lerp(70, 0, q).toFixed(1) + 'px'); };
     const rigSet = (k, v) => { rig.style.setProperty(k, v); if (rig2) rig2.style.setProperty(k, v); }, rigClr = k => { rig.style.removeProperty(k); if (rig2) rig2.style.removeProperty(k); };
